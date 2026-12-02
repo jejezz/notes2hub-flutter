@@ -255,7 +255,7 @@ void cardButtonsTest() {
     },
   );
 
-  testWidgets('the board uses SeoulNamsan everywhere (fields, hints, card text)', (tester) async {
+  testWidgets('the board uses GowunDodum everywhere (fields, hints, card text)', (tester) async {
     tester.view.physicalSize = const Size(1000, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -305,16 +305,16 @@ void cardButtonsTest() {
     expect(search.decoration!.hintText, 'Search notes');
     expect(search.style, capture.style, reason: 'typed text: same font and size');
     expect(search.decoration!.hintStyle, capture.decoration!.hintStyle, reason: 'hint text: same font and size');
-    expect(search.decoration!.hintStyle?.fontFamily, 'SeoulNamsan');
-    expect(capture.style?.fontFamily, 'SeoulNamsan', reason: 'the board uses the app font everywhere');
-    expect(search.style?.fontFamily, 'SeoulNamsan');
+    expect(search.decoration!.hintStyle?.fontFamily, 'GowunDodum');
+    expect(capture.style?.fontFamily, 'GowunDodum', reason: 'the board uses the app font everywhere');
+    expect(search.style?.fontFamily, 'GowunDodum');
 
     // card titles and excerpts too (the editor and the preview sheet keep the system font)
     await tester.runAsync(() => c.capture('Card title\nCard excerpt text'));
     await tester.pumpAndSettle();
     for (final label in ['Card title', 'Card excerpt text']) {
       final text = tester.widget<Text>(find.text(label));
-      expect(text.style?.fontFamily, 'SeoulNamsan', reason: label);
+      expect(text.style?.fontFamily, 'GowunDodum', reason: label);
     }
   });
 }

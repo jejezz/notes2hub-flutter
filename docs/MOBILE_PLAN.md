@@ -129,7 +129,7 @@ PLAN.md §3의 대안 B. GitHub Git Data API(blob → tree → commit → ref)�
 - 창 배치 섹션은 모바일에서 숨김. "기기 이름" 입력 추가. 나머지(동기화 모드·테마·언어)는 공용.
 
 **테마/글꼴**
-- 서울남산체 · 시스템 글꼴 규칙(보드는 서울남산체, 사용자 본문은 시스템 글꼴)은 모바일에서도 동일. `user_content.dart`에 이미 iOS 분기가 있고 Android는 기본 글꼴.
+- 고운돋움 · 시스템 글꼴 규칙(보드는 고운돋움, 사용자 본문은 시스템 글꼴)은 모바일에서도 동일. `user_content.dart`에 이미 iOS 분기가 있고 Android는 기본 글꼴.
 - `AppTheme.light(dense: _isDesktop)` — 모바일은 dense 끄기(이미 그렇게 동작).
 
 ## 5. 플랫폼별 설정

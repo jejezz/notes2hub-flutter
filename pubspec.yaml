@@ -90,8 +90,6 @@ flutter:
     - assets/licenses/
     - assets/certs/
   fonts:
-    - family: SeoulNamsan
+    - family: GowunDodum
       fonts:
-        - { asset: assets/fonts/seoul_namsan_regular.ttf, weight: 400 }
-        - { asset: assets/fonts/seoul_namsan_bold.ttf, weight: 700 }
-        - { asset: assets/fonts/seoul_namsan_extra_bold.ttf, weight: 800 }
+        - { asset: assets/fonts/GowunDodum-Regular.ttf, weight: 400 }
