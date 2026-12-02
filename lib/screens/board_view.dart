@@ -91,7 +91,7 @@ class NotesBoard extends StatelessWidget {
     final narrow = MediaQuery.sizeOf(context).width < 600;
     final mobile = isMobilePlatform;
     final pad = narrow ? AppSpacing.md : AppSpacing.xl;
-    // 첫 화면(보드)은 입력창·안내문·카드 모두 앱 글꼴(서울남산체)로 통일한다 (사용자 요청).
+    // 첫 화면(보드)은 입력창·안내문·카드 모두 앱 글꼴(고운돋움)로 통일한다 (사용자 요청).
     // 편집기와 미리보기 시트는 사용자 글이라 시스템 글꼴을 그대로 쓴다 (fonts.md §3).
     // hint를 따로 정하지 않으면 입력창의 style을 물려받으므로 두 입력창에 같은 스타일을 명시한다.
     final fieldStyle = theme.textTheme.bodyLarge;
