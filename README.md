@@ -76,7 +76,7 @@ tool/flutter_local.sh run -d macos
 
 macOS builds are Apple Silicon only (the bundled libgit2 is arm64 and needs macOS 26). On Linux the app needs OpenSSL 3 (`libssl3`) and a secret service such as gnome-keyring (`libsecret-1-0`) for the saved token. For browser sign-in, create a GitHub OAuth App with *Device Flow* enabled and pass `--dart-define=NOTES2HUB_GITHUB_CLIENT_ID=<client id>`; without it the app signs in with a personal access token (`repo` scope). Design notes and decisions: [docs/PLAN.md](docs/PLAN.md).
 
-Releasing: `scripts/bump-version.sh patch`, merge, then tag `vX.Y.Z`, run `scripts/package.sh --upload vX.Y.Z` on each supported OS (Git Bash on Windows) to fill the draft release, and publish it with `gh release edit vX.Y.Z --draft=false`. Rules: [application-release-templates/conventions](https://github.com/jejezz/application-release-templates/tree/main/conventions).
+Releasing: `scripts/bump-version.sh patch`, merge, then tag `vX.Y.Z` — CI builds and publishes every platform. Rules: [application-release-templates/conventions](https://github.com/jejezz/application-release-templates/tree/main/conventions).
 
 ## Credits
 

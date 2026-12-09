@@ -1,8 +1,6 @@
 # 모바일 릴리스 가이드
 
 > **현재 모바일은 릴리스에서 제외돼 있다.** `release.yml`에서 `build-android`·`build-ios` 잡을 뺐다 — 태그를 달아도 Android APK/AAB는 만들어지지 않고, 릴리스는 macOS·Windows·Linux만 게시한다. 시크릿(`ANDROID_*`)이 없어도 릴리스가 막히지 않는다. 다시 넣으려면 이 변경 이전의 `release.yml`(git 기록의 `build-android`·`build-ios` 잡)을 되살리고 `release` 잡의 `needs`에 추가한다. 아래 내용은 그때를 위한 기록이다.
->
-> **그 뒤 데스크톱 릴리스는 로컬 방식으로 바뀌어 `release.yml`이 없어졌다.** 데스크톱은 OS마다 `scripts/package.sh --upload vX.Y.Z`로 초안 릴리스에 올린 뒤 게시한다(CLAUDE.md). 모바일을 다시 CI로 내려면 git 기록의 잡을 모바일 전용 워크플로(규약의 `release-android.yml`·`release-ios.yml`)로 옮긴다. 아래 "릴리스 순서"의 CI 단계는 예전 기록이다.
 
 iOS·Android를 배포하기 위해 **사람이 한 번 해 두어야 하는 일**과 CI가 하는 일을 정리한다. 설계와 진행 상황은 [MOBILE_PLAN.md](MOBILE_PLAN.md).
 
@@ -64,7 +62,7 @@ Apple Developer Program은 연계되어 있다. 아직 안 한 것:
 4. **CI 서명·업로드**: 현재 CI는 `flutter build ios --no-codesign` 컴파일 확인만 한다. TestFlight 자동 업로드에는 *배포 인증서(.p12)*, *프로비저닝 프로파일*, *App Store Connect API 키(Issuer ID, Key ID, .p8)*가 시크릿으로 필요하다. 실기기 확인이 끝난 뒤 `build-ios` 잡에 서명·업로드 단계를 추가한다.
 5. 스토어 항목은 Android와 같다(설명·스크린샷·개인정보 처리방침·앱 개인정보 보호 응답).
 
-## 릴리스 순서 (예전 CI 기준 — 지금 데스크톱은 로컬 방식)
+## 릴리스 순서 (데스크톱과 같다)
 1. `scripts/bump-version.sh <patch|minor|major|x.y.z-rc.N>` → PR → 병합
 2. 병합 커밋에 `vX.Y.Z` 태그 → CI가 macOS·Windows·Linux·Android를 빌드하고 iOS는 컴파일을 확인한 뒤, 전부 성공하면 GitHub Release를 만든다.
 3. Play Console에 `.aab`를 올려 검토를 요청한다(처음에는 내부 테스트 트랙으로).

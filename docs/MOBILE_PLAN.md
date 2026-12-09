@@ -36,7 +36,7 @@
 | 단축키 | `notes_screen.dart` `CallbackShortcuts` | 터치에서는 쓸 일 없음(외부 키보드 연결 시엔 유지) | 그대로 두고, 같은 동작을 **터치 UI로도 노출**(§4) |
 | 앱 수명주기 | `didChangeAppLifecycleState`(저장 flush, 복귀 시 자동 pull) | 이미 `resumed` 외 상태에서 초안을 flush함 → 모바일에서도 유효하고 **더 중요해짐**(OS가 앱을 조용히 종료) | 유지. `paused` 때 동기화 시도 추가 검토(§6) |
 | libgit2 엔진 | `lib/sync/libgit2_engine.dart` (Isolate) | 모바일은 `PlatformSpecific.initialize()` 호출 필수, **Isolate 안에서도 필요한지 확인**. CA 번들 지정 방식이 Android에선 다름(git2dart가 초기화 때 풀어줌) | §3 PoC에서 확정 |
-| 빌드/릴리스 | `.github/workflows/release.yml` (지금은 없음 — 데스크톱은 `scripts/package.sh`로 로컬에서) | macOS·Windows·Linux만 빌드 | 모바일 잡 추가(§7) |
+| 빌드/릴리스 | `.github/workflows/release.yml` | macOS·Windows·Linux만 빌드 | 모바일 잡 추가(§7) |
 
 ## 3. Phase M0 — 기술 검증 (PoC, 먼저 한다)
 
