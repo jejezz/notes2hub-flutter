@@ -2,6 +2,8 @@
 
 Conventions: conventions-v1 (jejezz/application-release-templates).
 
+- 아이콘은 밝은 파랑 문서 + "Memo" 글씨 + 오른쪽 아래 고양이 발자국 도장이다(2026-12-18, 규약 icons.md의 "도장 방식"). `python3 tool/icon/make_notes2hub_icon.py`가 만든다. 판은 크림색 단색, Windows·Linux는 판 없이 모양만. 도장은 모든 앱이 같은 크기(마스터 1024px에서 388px)다. 손으로 고치지 않는다. `generate_icons.py`는 공통 파일 사본이라 건드리지 않는다. 고양이 원본·`cat.json`은 쓰지 않는다.
+
 GitHub 저장소를 백엔드로 쓰는 Markdown 메모 앱. 서버/구독 없이 무료로 동작하고, 한 PC에서 쓰다가 다른 PC로 옮겨도 이어서 쓸 수 있다. 설계 전체는 [docs/PLAN.md](docs/PLAN.md).
 
 ## 핵심 규칙 (docs/PLAN.md 요약)
