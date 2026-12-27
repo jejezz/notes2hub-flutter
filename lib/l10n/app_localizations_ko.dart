@@ -160,6 +160,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get syncReauth => '다시 로그인 필요';
 
   @override
+  String get syncTokenUnreadable => '로그인 정보를 읽지 못함 — 다시 시도';
+
+  @override
   String get syncRemoteAhead => '원격에 새 변경';
 
   @override
@@ -228,6 +231,10 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get settingsSignedOut => '로그인하지 않았습니다';
+
+  @override
+  String get settingsTokenUnreadable =>
+      '이 기기의 보안 저장소에서 로그인 정보를 읽지 못했습니다. 동기화 버튼을 누르면 다시 시도합니다.';
 
   @override
   String get settingsLoginBrowser => 'GitHub로 로그인';

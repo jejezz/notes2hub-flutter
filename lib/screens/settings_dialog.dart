@@ -74,7 +74,11 @@ class _SettingsScreen extends StatelessWidget {
                         ),
                 ),
                 Text(
-                  sync.loggedIn ? l10n.settingsSignedInAs(sync.login!) : l10n.settingsSignedOut,
+                  sync.loggedIn
+                      ? l10n.settingsSignedInAs(sync.login!)
+                      : sync.tokenUnreadable
+                          ? l10n.settingsTokenUnreadable
+                          : l10n.settingsSignedOut,
                   style: theme.textTheme.bodyMedium,
                 ),
                 const SizedBox(height: AppSpacing.xl),

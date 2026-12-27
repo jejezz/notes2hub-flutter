@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:isolate';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:git2dart/git2dart.dart' hide Note;
 import 'package:uuid/uuid.dart';
 
@@ -121,25 +122,30 @@ SyncResult _guard(SyncResult Function() body) {
   try {
     return body();
   } catch (e) {
-    final msg = e.toString();
-    final low = msg.toLowerCase();
-    return SyncResult(
-      error: msg,
-      authFailed:
-          low.contains('401') ||
-          low.contains('403') ||
-          low.contains('authentication') ||
-          low.contains('credentials') ||
-          low.contains('not authorized'),
-      offline:
-          low.contains('resolve') ||
-          low.contains('failed to connect') ||
-          low.contains('timed out') ||
-          low.contains('network') ||
-          low.contains('unreachable') ||
-          low.contains('connection'),
-    );
+    return syncFailure(e.toString());
   }
+}
+
+/// git 오류 문구를 "토큰 거절" / "오프라인" / 그 밖으로 가른다. 403은 토큰이 아니라 저장소 권한·한도
+/// 문제이므로 다시 로그인하라고 하지 않는다.
+@visibleForTesting
+SyncResult syncFailure(String msg) {
+  final low = msg.toLowerCase();
+  return SyncResult(
+    error: msg,
+    authFailed:
+        RegExp(r'\b401\b').hasMatch(low) ||
+        low.contains('authentication') ||
+        low.contains('credentials') ||
+        low.contains('not authorized'),
+    offline:
+        low.contains('resolve') ||
+        low.contains('failed to connect') ||
+        low.contains('timed out') ||
+        low.contains('network') ||
+        low.contains('unreachable') ||
+        low.contains('connection'),
+  );
 }
 
 Callbacks _callbacks(String token, List<String> rejects) => Callbacks(
