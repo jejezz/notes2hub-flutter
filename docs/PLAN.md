@@ -107,7 +107,7 @@ assets/
 - 동기화는 저장된 파일만 다룬다. 저장하지 않은 메모가 있으면 알림만 띄운다.
 - 처음 연결할 때 로컬에 있던 메모는 보존된다: 작업 폴더에 `git init` + fetch + 원격 브랜치 checkout(safe)이라 추적되지 않는 로컬 메모가 그대로 남고, 다음 동기화에서 커밋된다.
 
-**로그인**: 브라우저 로그인(GitHub Device Flow)은 OAuth App의 Client ID가 필요하다. GitHub → Settings → Developer settings → OAuth Apps → New OAuth App에서 만들고 **Enable Device Flow**를 켠 뒤, 앱 설정의 **Optional features → Token expiration을 Opt-out**하고(새 OAuth App은 기본으로 켜져 있어 액세스 토큰이 8시간 뒤 만료되는데, 앱은 갱신 토큰을 쓰지 않으므로 모든 기기가 반나절 만에 "다시 로그인 필요"가 된다. 이미 발급된 토큰에는 적용되지 않으니 끈 뒤 다시 로그인한다), 빌드할 때 `--dart-define=NOTES2HUB_GITHUB_CLIENT_ID=<Client ID>`로 넣는다(`lib/github/github_config.dart`). Client ID가 없으면 로그인 대화상자는 **토큰 입력**(repo 권한 PAT)만 보여준다. 토큰은 항상 보안 저장소에만 저장한다(macOS는 키체인 — 데이터 보호 키체인을 쓰지 않아 별도 프로비저닝 불필요).
+**로그인**: 브라우저 로그인(GitHub Device Flow)은 OAuth App의 Client ID가 필요하다. GitHub → Settings → Developer settings → OAuth Apps → New OAuth App에서 만들고 **Enable Device Flow**를 켠 뒤, 앱 설정의 **Optional features → Token expiration을 Opt-out**하고(새 OAuth App은 기본으로 켜져 있어 액세스 토큰이 8시간 뒤 만료되는데, 앱은 갱신 토큰을 쓰지 않으므로 모든 기기가 반나절 만에 "다시 로그인 필요"가 된다. 이미 발급된 토큰에는 적용되지 않으니 끈 뒤 다시 로그인한다), Client ID를 `lib/github/github_config.dart`의 기본값으로 넣는다(`--dart-define=NOTES2HUB_GITHUB_CLIENT_ID=<Client ID>`로 덮어쓸 수 있다). 토큰은 항상 보안 저장소에만 저장한다(macOS는 키체인 — 데이터 보호 키체인을 쓰지 않아 별도 프로비저닝 불필요). 키체인 서비스 이름은 앱 고유값(`art.zoomon.notes2hub`)을 쓴다: v0.5.0까지는 플러그인 기본값이라 같은 키 `github_token`을 쓰는 Daylight Tube와 항목을 공유했고, 그쪽에서 연결을 해제하면 이 앱도 로그아웃됐다. 예전 항목의 토큰은 처음 읽을 때 복사하고 예전 항목은 지우지 않는다. 키체인을 읽지 못한 것은 로그아웃이 아니라 "다시 시도"로 표시하고, "다시 로그인"은 GitHub가 토큰을 실제로 거절했을 때만 띄운다(403은 권한 문제).
 
 **CA 번들**: `assets/certs/cacert.pem`(Mozilla, git2dart_binaries 동봉본)을 시작 시 앱 데이터 폴더로 풀어 `Libgit2.setSSLCertLocations`에 지정한다. 라이선스 안내는 `assets/licenses/mozilla-ca-bundle.txt`(원문 확인 필요).
 
@@ -142,7 +142,7 @@ assets/
 **로그인 장벽 줄이기 (2026-10-04)**
 - 문제: PAT는 사용자가 직접 만들어 보관해야 하고, 여러 앱이 한 토큰을 같이 쓰면 잃어버려 재발급할 때 다른 앱과의 연결도 끊긴다.
 - 해결: **브라우저 로그인(Device Flow)을 기본**으로 한다 — 로그인 창을 열면 바로 시작해 코드를 보여주고 브라우저를 연다. 로그인마다 *이 앱·이 PC 전용* 토큰이 발급되므로 키를 만들거나 보관할 필요가 없고, 한 PC의 토큰을 잃어도 다른 PC·앱에는 영향이 없다. 토큰 입력은 "고급"으로 내렸다(Client ID가 없는 빌드는 처음부터 토큰 입력만 보인다).
-- **OAuth App 등록은 원작자 한 번뿐**이다 (Client ID는 비밀이 아니고 Device Flow는 Client Secret이 필요 없다). 사용자는 등록 없이 승인만 한다. 값은 repo 변수 `NOTES2HUB_GITHUB_CLIENT_ID`(워크플로가 `--dart-define`으로 넣음). 로컬 개발에서는 git 제외 파일 `dart_defines.local.json`에 두고 `tool/flutter_local.sh`로 실행하면 `--dart-define-from-file`이 자동으로 붙는다(파일이 없으면 값 없이 실행 → 토큰 입력만 보임).
+- **OAuth App 등록은 원작자 한 번뿐**이다 (Client ID는 비밀이 아니고 Device Flow는 Client Secret이 필요 없다). 사용자는 등록 없이 승인만 한다. 값은 코드 기본값(`lib/github/github_config.dart`)으로 커밋한다(2026-12-28 변경: 값을 빠뜨린 빌드에서 토큰 입력만 보이던 문제). 다른 OAuth App을 쓰려면 `--dart-define=NOTES2HUB_GITHUB_CLIENT_ID`로 덮어쓴다 — 워크플로는 repo 변수·시크릿 값을, `tool/flutter_local.sh`는 git 제외 파일 `dart_defines.local.json`을 넘긴다. 빈 값이면 기본값을 쓴다.
 - **저장소 자동 제안**: 저장소를 연결하면 GitHub 토픽 `notes2hub`를 붙인다(기존 토픽은 유지, 실패해도 연결은 유효). 새 PC에서 로그인하면 이 표식이 붙은 저장소를 대화상자 맨 위에 "이 저장소로 연결" 한 번 클릭으로 제안하고, 로그인 직후 저장소 연결 대화상자가 자동으로 이어서 열린다.
 - 보류: 권한을 메모 저장소 하나로 좁히는 **GitHub App**(user-to-server 토큰, 8시간 만료·갱신 필요). 지금은 `repo` 범위(비공개 저장소 전체).
 

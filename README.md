@@ -68,13 +68,13 @@ flutter pub get
 flutter run -d macos
 ```
 
-Local build values (such as the GitHub Client ID) live in `dart_defines.local.json`, which is git-ignored. Copy `dart_defines.local.example.json` to that name, fill it in, and run through the wrapper — it adds `--dart-define-from-file` only when the file exists:
+Browser sign-in works out of the box: the GitHub Client ID (not a secret) is built in. To override build values locally, put them in `dart_defines.local.json`, which is git-ignored: copy `dart_defines.local.example.json` to that name, fill it in, and run through the wrapper — it adds `--dart-define-from-file` only when the file exists:
 
 ```bash
 tool/flutter_local.sh run -d macos
 ```
 
-macOS builds are Apple Silicon only (the bundled libgit2 is arm64 and needs macOS 26). On Linux the app needs OpenSSL 3 (`libssl3`) and a secret service such as gnome-keyring (`libsecret-1-0`) for the saved token. For browser sign-in, create a GitHub OAuth App with *Device Flow* enabled and pass `--dart-define=NOTES2HUB_GITHUB_CLIENT_ID=<client id>`; without it the app signs in with a personal access token (`repo` scope). Design notes and decisions: [docs/PLAN.md](docs/PLAN.md).
+macOS builds are Apple Silicon only (the bundled libgit2 is arm64 and needs macOS 26). On Linux the app needs OpenSSL 3 (`libssl3`) and a secret service such as gnome-keyring (`libsecret-1-0`) for the saved token. To use your own GitHub OAuth App for browser sign-in, enable *Device Flow* on it and pass `--dart-define=NOTES2HUB_GITHUB_CLIENT_ID=<client id>`. Design notes and decisions: [docs/PLAN.md](docs/PLAN.md).
 
 Releasing: `scripts/bump-version.sh patch`, merge, then tag `vX.Y.Z`; running `gh workflow run release.yml --ref vX.Y.Z -f publish=true` on that tag (Daylight Taskbench does it) builds and publishes every platform. Rules: [application-release-templates/conventions](https://github.com/jejezz/application-release-templates/tree/main/conventions).
 

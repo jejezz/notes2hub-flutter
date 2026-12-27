@@ -22,11 +22,14 @@ void main() {
   late SyncService svc;
 
   final topicCalls = <String>[];
+  var outage = false; // GitHub 장애
+  var revoked = false; // GitHub가 토큰을 폐기한 상황
 
   GitHubApi fakeApi(String token) => GitHubApi(
     token,
     client: MockClient((req) async {
-      if (req.headers['Authorization'] != 'Bearer good') return http.Response('{"message":"Bad credentials"}', 401);
+      if (outage) return http.Response('{"message":"Unavailable"}', 503);
+      if (revoked || req.headers['Authorization'] != 'Bearer good') return http.Response('{"message":"Bad credentials"}', 401);
       if (req.url.path == '/user') return http.Response('{"login":"octo","id":7,"name":"Octo"}', 200);
       if (req.url.path.endsWith('/topics')) {
         topicCalls.add('${req.method} ${req.url.path}');
@@ -63,6 +66,8 @@ void main() {
 
   setUp(() async {
     topicCalls.clear();
+    revoked = false;
+    outage = false;
     tmp = Directory.systemTemp.createTempSync('notes2hub-svc');
     notes = NotesController(
       NoteStore(notesDir: Directory('${tmp.path}/notes'), draftsDir: Directory('${tmp.path}/drafts')),
@@ -173,8 +178,10 @@ void main() {
     expect(svc.offline, isTrue);
     expect(svc.error, isNotNull);
 
+    revoked = true;
     engine.syncResult = const SyncResult(error: '401', authFailed: true);
     await svc.sync();
+    await pumpEventQueue();
     expect(svc.needsReauth, isTrue);
 
     engine.syncResult = const SyncResult(pushed: true);
@@ -234,6 +241,52 @@ void main() {
     expect(svc.connected, isFalse);
     expect(await tokens.read(), isNull);
     expect(notes.notes, hasLength(1));
+  });
+
+  test('git refusing a token GitHub still accepts does not ask to sign in again', () async {
+    await svc.loginWithToken('good');
+    await svc.connectRepo(repo);
+    engine.syncResult = const SyncResult(error: '401', authFailed: true);
+    await svc.sync();
+    await pumpEventQueue();
+    expect(svc.needsReauth, isFalse);
+    expect(svc.error, contains('still valid'));
+  });
+
+  test('an auth failure during a GitHub outage does not ask to sign in again', () async {
+    await svc.loginWithToken('good');
+    await svc.connectRepo(repo);
+    outage = true;
+    engine.syncResult = const SyncResult(error: '401', authFailed: true);
+    await svc.sync();
+    await pumpEventQueue();
+    expect(svc.needsReauth, isFalse);
+    expect(svc.error, contains('Could not verify'));
+  });
+
+  test('an unreadable token store is not a sign-out: retryLogin resumes the connection', () async {
+    await svc.loginWithToken('good');
+    await svc.connectRepo(repo);
+    final locked = _LockableTokenStore('good');
+    final again = SyncService(
+      prefs: await SharedPreferences.getInstance(),
+      tokens: locked,
+      engine: engine,
+      notes: notes,
+      apiFactory: fakeApi,
+      pullInterval: const Duration(hours: 1),
+    );
+    await again.init();
+    expect(again.tokenUnreadable, isTrue);
+    expect(again.connected, isFalse);
+    expect(again.repoFullName, 'octo/notes');
+
+    locked.locked = false;
+    await again.retryLogin();
+    expect(again.tokenUnreadable, isFalse);
+    expect(again.connected, isTrue);
+    await pumpEventQueue();
+    again.dispose();
   });
 
   test('state is restored on the next launch', () async {
@@ -308,8 +361,10 @@ void main() {
 
     await svc.setAutoSync(true);
     engine.calls.clear();
+    revoked = true;
     engine.syncResult = const SyncResult(error: '401', authFailed: true);
     await svc.sync();
+    await pumpEventQueue();
     await Future<void>.delayed(const Duration(milliseconds: 150));
     expect(engine.calls.where((c) => c == 'sync'), hasLength(1));
     expect(svc.needsReauth, isTrue);
@@ -375,4 +430,14 @@ void main() {
     expect(s.connected, isTrue);
     s.dispose();
   });
+}
+
+class _LockableTokenStore extends MemoryTokenStore {
+  _LockableTokenStore(this.token);
+
+  final String token;
+  bool locked = true;
+
+  @override
+  Future<String?> read() async => locked ? throw Exception('keychain locked') : token;
 }

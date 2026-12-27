@@ -80,6 +80,7 @@
   "syncOffline": "Offline",
   "syncError": "Sync error",
   "syncReauth": "Sign in again",
+  "syncTokenUnreadable": "Can’t read saved sign-in — retry",
   "syncRemoteAhead": "New changes on remote",
   "syncConflictCopies": "Kept {count} conflicting note(s) as “conflict” copies",
   "@syncConflictCopies": {
@@ -135,6 +136,7 @@
     }
   },
   "settingsSignedOut": "Not signed in",
+  "settingsTokenUnreadable": "Couldn’t read the saved sign-in from this device’s secure storage. Press the sync button to try again.",
   "settingsLoginBrowser": "Sign in with GitHub",
   "settingsLogout": "Sign out",
   "settingsRepo": "Notes repository",

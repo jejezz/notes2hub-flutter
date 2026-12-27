@@ -281,6 +281,7 @@ class _NotesScreenState extends State<NotesScreen> with WidgetsBindingObserver {
 
   /// 동기화는 저장된 파일만 다룬다. 저장하지 않은 편집이 빠졌다면 알린다.
   Future<void> _syncNow() async {
+    if (sync.tokenUnreadable) return sync.retryLogin();
     if (!sync.connected) return _openSettings();
     final skipped = c.unsavedCount;
     await sync.sync();

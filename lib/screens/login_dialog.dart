@@ -13,15 +13,16 @@ import '../theme/app_theme.dart';
 
 /// GitHub 로그인. 기본은 브라우저 로그인(Device Flow) — 열자마자 시작해서 코드를 보여준다.
 /// 토큰 직접 입력은 "고급"으로 내려 두었다. 성공하면 true.
-Future<bool?> showLoginDialog(BuildContext context, SyncService sync) => showDialog<bool>(
+Future<bool?> showLoginDialog(BuildContext context, SyncService sync, {String clientId = kGitHubClientId}) => showDialog<bool>(
   context: context,
-  builder: (_) => _LoginDialog(sync: sync),
+  builder: (_) => _LoginDialog(sync: sync, clientId: clientId),
 );
 
 class _LoginDialog extends StatefulWidget {
-  const _LoginDialog({required this.sync});
+  const _LoginDialog({required this.sync, required this.clientId});
 
   final SyncService sync;
+  final String clientId;
 
   @override
   State<_LoginDialog> createState() => _LoginDialogState();
@@ -29,7 +30,7 @@ class _LoginDialog extends StatefulWidget {
 
 class _LoginDialogState extends State<_LoginDialog> with WidgetsBindingObserver {
   // Client ID가 없는 빌드는 브라우저 로그인을 쓸 수 없으니 처음부터 토큰 입력을 보여준다.
-  late bool _showToken = kGitHubClientId.isEmpty;
+  late bool _showToken = widget.clientId.isEmpty;
   final _token = TextEditingController();
   DeviceCode? _code;
   bool _busy = false;
@@ -54,7 +55,7 @@ class _LoginDialogState extends State<_LoginDialog> with WidgetsBindingObserver 
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    if (kGitHubClientId.isNotEmpty) _startDevice();
+    if (widget.clientId.isNotEmpty) _startDevice();
   }
 
   @override
@@ -73,7 +74,7 @@ class _LoginDialogState extends State<_LoginDialog> with WidgetsBindingObserver 
     });
     String? failure;
     try {
-      final flow = DeviceFlow(kGitHubClientId);
+      final flow = DeviceFlow(widget.clientId);
       final code = await flow.start();
       if (_closed) return;
       setState(() => _code = code);
@@ -124,7 +125,7 @@ class _LoginDialogState extends State<_LoginDialog> with WidgetsBindingObserver 
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final hasBrowser = kGitHubClientId.isNotEmpty;
+    final hasBrowser = widget.clientId.isNotEmpty;
     return AlertDialog(
       title: Text(l10n.loginTitle),
       content: SizedBox(

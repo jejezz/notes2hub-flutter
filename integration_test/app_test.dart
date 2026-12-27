@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:pasteboard/pasteboard.dart';
@@ -37,6 +38,22 @@ void main() {
     expect(await store.read(), 'ghp_integration_test_value');
     await store.delete();
     expect(await store.read(), isNull);
+  });
+
+  testWidgets('a token in the pre-0.5.1 shared keychain item is migrated to the app-specific one', (tester) async {
+    if (!Platform.isMacOS) return;
+    const key = 'github_token_integration_test';
+    const legacy = FlutterSecureStorage(mOptions: MacOsOptions(usesDataProtectionKeychain: false));
+    final store = SecureTokenStore(key: key);
+    addTearDown(() async {
+      await store.delete();
+      await legacy.delete(key: key);
+    });
+    await store.delete();
+    await legacy.write(key: key, value: 'legacy_value');
+    expect(await store.read(), 'legacy_value');
+    await legacy.delete(key: key); // 다른 앱이 공유 항목을 지워도 남아 있어야 한다
+    expect(await store.read(), 'legacy_value');
   });
 
   testWidgets('app data dir is writable and notes persist', (tester) async {

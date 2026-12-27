@@ -78,8 +78,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -87,9 +86,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -368,6 +365,12 @@ abstract class AppLocalizations {
   /// **'다시 로그인 필요'**
   String get syncReauth;
 
+  /// No description provided for @syncTokenUnreadable.
+  ///
+  /// In ko, this message translates to:
+  /// **'로그인 정보를 읽지 못함 — 다시 시도'**
+  String get syncTokenUnreadable;
+
   /// No description provided for @syncRemoteAhead.
   ///
   /// In ko, this message translates to:
@@ -487,6 +490,12 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'로그인하지 않았습니다'**
   String get settingsSignedOut;
+
+  /// No description provided for @settingsTokenUnreadable.
+  ///
+  /// In ko, this message translates to:
+  /// **'이 기기의 보안 저장소에서 로그인 정보를 읽지 못했습니다. 동기화 버튼을 누르면 다시 시도합니다.'**
+  String get settingsTokenUnreadable;
 
   /// No description provided for @settingsLoginBrowser.
   ///

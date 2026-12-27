@@ -62,6 +62,7 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
   bool _syncing = false;
   bool _offline = false;
   bool _needsReauth = false;
+  bool _tokenUnreadable = false;
   bool _remoteAhead = false;
   String? _error;
   DateTime? _lastSync;
@@ -91,6 +92,10 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
 
   /// 토큰이 거절됐다 — 다시 로그인해야 한다.
   bool get needsReauth => _needsReauth;
+
+  /// 로그인한 적이 있는데 보안 저장소를 읽지 못했다 (키체인 잠김·접근 거부). 로그아웃된 것이 아니므로
+  /// 다시 로그인하지 않고 [retryLogin]으로 다시 읽으면 된다.
+  bool get tokenUnreadable => _tokenUnreadable;
 
   /// 원격에 아직 받지 못한 변경이 있다 (저장된 변경이 있어 자동으로 가져오지 못함).
   bool get remoteAhead => _remoteAhead;
@@ -126,22 +131,45 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
   // ---- 수명 -----------------------------------------------------------------
 
   Future<void> init() async {
-    try {
-      _token = await _tokens.read();
-    } catch (_) {
-      _token = null; // 보안 저장소를 못 읽으면 로그아웃 상태로 시작한다.
-    }
+    await _readToken();
     WidgetsBinding.instance.addObserver(this);
-    if (connected) {
-      _pullTimer = Timer.periodic(pullInterval, (_) => autoPull());
-      await refreshPending();
-      unawaited(autoPull());
-    }
+    await _resumeConnection();
     // "3분 전" 같은 표시가 멈춰 있지 않게 주기적으로 다시 그린다.
     _tick = Timer.periodic(const Duration(seconds: 30), (_) {
       if (_lastSync != null) notifyListeners();
     });
     notifyListeners();
+  }
+
+  Future<void> _readToken() async {
+    // 로그아웃한 상태면 읽지 않는다 — 예전 자리에 남은 토큰을 되살리지 않는다.
+    if (login == null) return;
+    try {
+      _token = await _tokens.read();
+      _tokenUnreadable = false;
+      _error = null;
+    } catch (e) {
+      _token = null;
+      _tokenUnreadable = true;
+      _error = '$e';
+    }
+  }
+
+  Future<void> _resumeConnection() async {
+    if (!connected) return;
+    _pullTimer?.cancel();
+    _pullTimer = Timer.periodic(pullInterval, (_) => autoPull());
+    await refreshPending();
+    unawaited(autoPull());
+  }
+
+  /// 읽지 못한 토큰을 다시 읽고, 되면 연결을 이어간다. 키체인 접근 창이 되풀이해 뜨지 않도록
+  /// 사용자가 눌렀을 때만 부른다.
+  Future<void> retryLogin() async {
+    if (!_tokenUnreadable) return;
+    await _readToken();
+    notifyListeners();
+    await _resumeConnection();
   }
 
   @override
@@ -191,6 +219,7 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
     await _prefs.setString(_kName, user.displayName);
     await _prefs.setString(_kLoginAt, DateTime.now().toIso8601String());
     _needsReauth = false;
+    _tokenUnreadable = false;
     _error = null;
     notifyListeners();
   }
@@ -208,6 +237,7 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
     _error = null;
     _offline = false;
     _needsReauth = false;
+    _tokenUnreadable = false;
     _remoteAhead = false;
     notifyListeners();
   }
@@ -382,7 +412,8 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
 
   void _applyResult(SyncResult r) {
     _offline = r.offline;
-    _needsReauth = r.authFailed;
+    // 다시 로그인하라는 안내는 [_diagnoseAuth]가 토큰을 확인한 뒤에만 띄운다.
+    if (!r.authFailed) _needsReauth = false;
     _error = r.ok ? null : r.error;
     if (r.authFailed) unawaited(_diagnoseAuth());
   }
@@ -399,15 +430,19 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
       final at = DateTime.tryParse(_prefs.getString(_kLoginAt) ?? '');
       final age = at == null ? 'login time unknown' : 'signed in ${DateTime.now().difference(at).inDays} day(s) ago';
       String verdict;
+      var rejected = false;
       try {
         await _apiFactory(token).user();
         verdict = 'Token is still valid (GET /user ok); only git access was refused';
       } on GitHubApiException catch (e) {
+        rejected = e.unauthorized;
         verdict = e.unauthorized ? 'GitHub revoked this token (GET /user 401)' : 'Could not verify token: ${e.message}';
       }
       final note = '$verdict; $age';
       debugPrint('[auth] $note');
-      if (_needsReauth && !_disposed) {
+      // 확인하는 사이 다시 로그인했거나 동기화에 성공했으면 옛 결과를 덮어쓰지 않는다.
+      if (!_disposed && token == _token && _error != null) {
+        _needsReauth = rejected;
         _error = '${_error ?? ''}\n$note';
         notifyListeners();
       }

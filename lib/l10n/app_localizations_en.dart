@@ -161,6 +161,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncReauth => 'Sign in again';
 
   @override
+  String get syncTokenUnreadable => 'Can’t read saved sign-in — retry';
+
+  @override
   String get syncRemoteAhead => 'New changes on remote';
 
   @override
@@ -229,6 +232,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSignedOut => 'Not signed in';
+
+  @override
+  String get settingsTokenUnreadable =>
+      'Couldn’t read the saved sign-in from this device’s secure storage. Press the sync button to try again.';
 
   @override
   String get settingsLoginBrowser => 'Sign in with GitHub';

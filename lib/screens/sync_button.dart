@@ -40,6 +40,7 @@ class SyncButton extends StatelessWidget {
     final muted = theme.colorScheme.onSurfaceVariant;
 
     final (IconData icon, Color? color, String label, String? detail) = () {
+      if (sync.tokenUnreadable) return (Icons.key_off_rounded, AppColors.warning, l10n.syncTokenUnreadable, sync.error);
       if (!sync.connected) return (Icons.cloud_off_rounded, muted, l10n.syncNotConnected, null);
       if (sync.syncing) return (Icons.sync_rounded, null, l10n.syncRunning, null);
       if (sync.needsReauth) return (Icons.lock_reset_rounded, AppColors.warning, l10n.syncReauth, sync.error);
@@ -56,7 +57,12 @@ class SyncButton extends StatelessWidget {
 
     final message =
         '$label\n${detail ?? '${l10n.syncTooltip} ($shortcut)'}${sync.repoFullName == null ? '' : '\n${sync.repoFullName}'}';
-    final onPressed = sync.syncing ? null : (sync.connected && !sync.needsReauth ? onSync : onOpenSettings);
+    final onPressed = switch (sync) {
+      _ when sync.syncing => null,
+      _ when sync.tokenUnreadable => sync.retryLogin,
+      _ when sync.connected && !sync.needsReauth => onSync,
+      _ => onOpenSettings,
+    };
     final leading = sync.syncing
         ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
         : Icon(icon, size: 18, color: color);
