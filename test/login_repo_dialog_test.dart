@@ -89,7 +89,7 @@ void main() {
       bool? result;
       await host(
         tester,
-        (c) => FilledButton(onPressed: () async => result = await showLoginDialog(c, sync), child: const Text('open')),
+        (c) => FilledButton(onPressed: () async => result = await showLoginDialog(c, sync, clientId: ''), child: const Text('open')),
       );
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
@@ -113,6 +113,16 @@ void main() {
       expect(result, isTrue);
     },
   );
+
+  testWidgets('a plain build (no dart-define) offers browser sign-in, with the token form tucked away', (tester) async {
+    final sync = await makeSync(tester);
+    await host(tester, (c) => FilledButton(onPressed: () => showLoginDialog(c, sync), child: const Text('open')));
+    await tester.tap(find.text('open'));
+    await tester.pump();
+    expect(find.textContaining('no GitHub app registered'), findsNothing);
+    expect(find.text('Personal access token'), findsNothing);
+    await tester.pumpAndSettle();
+  });
 
   testWidgets('repo dialog puts the Notes2Hub-marked repository on top with a one-click connect', (tester) async {
     tester.view.physicalSize = const Size(1000, 900);
