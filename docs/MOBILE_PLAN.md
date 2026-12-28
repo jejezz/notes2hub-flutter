@@ -191,7 +191,7 @@ M0이 가장 중요하고 가장 먼저 한다. 나머지는 PoC 결과에 따�
 | # | 질문 | 제안 | 이유 |
 |---|---|---|---|
 | 1 | **iOS 배포 방식** | ✅ **결정(2026-10-05)**: Apple Developer Program 연계 완료 → TestFlight/App Store로 배포 | 서명·프로비저닝·App Store Connect 설정은 M5에서 |
-| 2 | **Android 배포 방식** | ✅ **결정(2026-10-05)**: GitHub Release APK + **Google Play 추가 예정** | Play는 AAB·앱 서명 키(Play App Signing)·콘텐츠 등급/데이터 안전 양식 필요 → M5 |
+| 2 | **Android 배포 방식** | ✅ **결정(2026-10-05)**: GitHub Release APK. ~~Google Play 추가 예정~~ → **2026-12-28 변경: Google Play에는 올리지 않는다** | Play는 AAB·앱 서명 키(Play App Signing)·콘텐츠 등급/데이터 안전 양식 필요 → M5 |
 | 3 | 식별자 | macOS와 같은 `art.zoomon.notes2hub` | 한 앱으로 일관 |
 | 4 | 최소 OS | ✅ Android 7.0(API 24) · iOS 15 | Flutter 3.47 기본값, 실측으로 확인 |
 | 5 | 폰에서 직접 편집을 허용할지 vs 읽기 전용 뷰어로 시작할지 | **편집 포함**(빠른 메모가 모바일의 핵심 가치) | 읽기 전용이면 훨씬 가볍지만 쓸모가 줄어듦 |

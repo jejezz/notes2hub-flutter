@@ -63,11 +63,11 @@ https://www.googleapis.com/auth/drive.file
 Google 정책은 플랫폼마다 클라이언트를 따로 만들도록 한다. **같은 프로젝트**에서 유형 **Android**로 만든다.
 
 - 패키지 이름: `art.zoomon.notes2hub`
-- SHA-1: APK를 서명한 키의 지문. 키마다 클라이언트를 하나씩 만든다(PC별 디버그 키, 릴리스 키, Play 앱 서명 키).
+- SHA-1: APK를 서명한 키의 지문. 키마다 클라이언트를 하나씩 만든다(PC별 디버그 키, 릴리스 키). Google Play에는 올리지 않으므로 Play 앱 서명 키는 필요 없다.
 - secret은 없고, ID를 `dart_defines`에 넣지도 않는다.
 
 **앱 쪽은 아직 준비되지 않았다.** 지금 코드는 Android에서도 데스크톱과 같은 loopback 로그인을 쓰는데, Google은 이 방식을
-데스크톱용으로만 지원한다. Play 서비스의 `AuthorizationClient`로 바꿔야 한다. 데스크톱에서 만든 `drive.file` 파일이 같은
+데스크톱용으로만 지원한다. Google Play 서비스(기기에 깔린 Google 구성 요소, 스토어 등록과는 무관)의 `AuthorizationClient`로 바꿔야 한다. 데스크톱에서 만든 `drive.file` 파일이 같은
 프로젝트의 Android 클라이언트에도 보이는지는 문서에 없어 실기기로 확인해야 한다.
 
 ## 5. 값 넣기
