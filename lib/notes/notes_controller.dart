@@ -260,13 +260,30 @@ class NotesController extends ChangeNotifier {
     if (w == null) return null;
     final oldTitle = _saved[id]?.title ?? '';
     final note = w.copyWith(updated: DateTime.now());
-    await _store.save(note);
+    await _withoutDraft(id, () => _store.save(note));
     _saved[id] = note;
-    _working.remove(id);
-    _draftPending.remove(id);
+    // 저장하는 동안 더 고친 글이 있으면 저장하지 않은 편집으로 남긴다.
+    if (_working[id]?.body == note.body) {
+      _working.remove(id);
+      _draftPending.remove(id);
+    }
     notifyListeners();
     onLocalChange?.call();
     return _fixLinksAfterRename(id, oldTitle, note.title);
+  }
+
+  /// 초안까지 지우는 [work]가 도는 사이 초안 타이머가 울려, 지운 초안을 다시 쓰지 않게 한다. 실패하면 초안을 다시 남긴다.
+  Future<void> _withoutDraft(String id, Future<void> Function() work) async {
+    _draftPending.remove(id);
+    try {
+      await work();
+    } catch (_) {
+      if (_working.containsKey(id)) {
+        _draftPending.add(id);
+        _flushDrafts();
+      }
+      rethrow;
+    }
   }
 
   Future<LinkFix?> _fixLinksAfterRename(String id, String from, String to) async {
@@ -330,7 +347,7 @@ class NotesController extends ChangeNotifier {
       await _store.clearDraft(id);
     } else {
       final note = saved.copyWith(deletedAt: DateTime.now());
-      await _store.save(note); // 초안 파일도 함께 지워진다.
+      await _withoutDraft(id, () => _store.save(note)); // 초안 파일도 함께 지워진다.
       _saved[id] = note;
       _working.remove(id);
       _draftPending.remove(id);
@@ -353,7 +370,7 @@ class NotesController extends ChangeNotifier {
 
   /// 휴지통의 메모 하나를 파일째 지운다. 되돌릴 수 없다 (git 이력에만 남는다).
   Future<void> purge(String id) async {
-    await _store.delete(id);
+    await _withoutDraft(id, () => _store.delete(id));
     _saved.remove(id);
     _working.remove(id);
     _draftPending.remove(id);
