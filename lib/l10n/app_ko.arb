@@ -553,6 +553,25 @@
       }
     }
   },
+  "updateAndroidOpenedTitle": "설치 화면을 열었습니다",
+  "updateAndroidOpenedBody": "설치 화면에서 업데이트를 눌러 주세요. 설치하는 동안 {appName} 이(가) 종료됩니다.",
+  "@updateAndroidOpenedBody": {
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      }
+    }
+  },
+  "updateAndroidPermissionTitle": "설치 허용이 필요합니다",
+  "updateAndroidPermissionBody": "열린 설정 화면에서 {appName} 의 앱 설치를 허용한 뒤, 돌아와서 계속을 눌러 주세요.",
+  "@updateAndroidPermissionBody": {
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      }
+    }
+  },
+  "updateContinueInstall": "계속",
   "updateWindowsInstallTitle": "설치 프로그램을 열었습니다",
   "updateWindowsInstallBody": "설치하려면 {appName} 을(를) 종료해야 합니다. 설치 프로그램의 안내를 따라 주세요.",
   "@updateWindowsInstallBody": {

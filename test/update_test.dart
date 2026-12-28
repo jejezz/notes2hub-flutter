@@ -293,6 +293,44 @@ void main() {
       expect(h.quits, 1);
     });
 
+    testWidgets('Android: opens the system install screen and keeps the app running', (tester) async {
+      final h = _Harness(os: 'android')..updater.checkResult = UpdateAvailable(_info());
+      await _check(tester, h);
+      await agree(tester);
+      expect(find.text('설치 화면을 열었습니다'), findsOneWidget);
+      expect(h.quits, 0);
+      expect(h.updater.discards, 0);
+    });
+
+    testWidgets('Android: asks to allow installs, then continues with the same file', (tester) async {
+      final h = _Harness(os: 'android')
+        ..updater.checkResult = UpdateAvailable(_info())
+        ..updater.outcome = InstallOutcome.needsPermission;
+      await _check(tester, h);
+      await agree(tester);
+      expect(find.text('설치 허용이 필요합니다'), findsOneWidget);
+
+      h.updater.outcome = InstallOutcome.openedForUser; // 허용하고 돌아왔다
+      await tester.tap(find.text('계속'));
+      await tester.pumpAndSettle();
+      expect(find.text('설치 화면을 열었습니다'), findsOneWidget);
+      expect(h.updater.installs, 2);
+      expect(h.updater.downloads, 1); // 다시 받지 않는다
+    });
+
+    testWidgets('Android: cancelling the permission step removes the file', (tester) async {
+      final h = _Harness(os: 'android')
+        ..updater.checkResult = UpdateAvailable(_info())
+        ..updater.outcome = InstallOutcome.needsPermission;
+      await _check(tester, h);
+      await agree(tester);
+      await tester.tap(find.text('취소'));
+      await tester.pumpAndSettle();
+      expect(h.updater.installs, 1);
+      expect(h.updater.discards, 1);
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+
     testWidgets('a file that fails verification is reported and never installed', (tester) async {
       final h = _Harness()
         ..updater.checkResult = UpdateAvailable(_info())

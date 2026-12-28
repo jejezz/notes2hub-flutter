@@ -42,6 +42,7 @@ import 'window/quick_capture.dart';
 import 'window/window_layout.dart';
 import 'settings/app_settings.dart';
 import 'theme/app_theme.dart';
+import 'update/android_update.dart';
 import 'update/update_scope.dart';
 import 'update/update_service.dart';
 
@@ -130,8 +131,11 @@ Future<void> _main() async {
     quickCapture = QuickCaptureHotkey(prefs: prefs);
     await quickCapture.init();
   }
-  // 데스크톱이 아니거나 UPDATE_SERVER 가 비어 있으면 null — 업데이트 확인 없음.
-  final updates = await UpdateService.create();
+  // iOS 이거나 UPDATE_SERVER 가 비어 있으면 null — 업데이트 확인 없음.
+  final updates = await UpdateService.create(
+    installer: Platform.isAndroid ? androidUpdateInstaller() : null,
+    tempRoot: Platform.isAndroid ? await androidUpdateDirectory() : null,
+  );
   // UpdateScope 는 MaterialApp 위 — 정보 창이 이것을 읽어 "업데이트 확인" 단추를 붙인다.
   runApp(UpdateScope(
     service: updates,

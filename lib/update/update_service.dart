@@ -38,11 +38,13 @@ class UpdateService {
         _quitApp = quitApp ?? _exitApp,
         _openUrl = openUrl ?? _launch;
 
-  /// 데스크톱이 아니거나 서버 주소가 비어 있으면(`--dart-define=UPDATE_SERVER=`) null —
+  /// Android 는 [installer] 와 [tempRoot] 를 넘겨야 켜진다 (android_update.dart).
+  /// iOS 이거나 서버 주소가 비어 있으면(`--dart-define=UPDATE_SERVER=`) null —
   /// 그 앱은 업데이트 확인을 하지 않는다 (스토어 배포 모바일 앱 등).
-  static Future<UpdateService?> create() async {
+  static Future<UpdateService?> create({UpdateInstaller? installer, Directory? tempRoot}) async {
     if (AppIdentity.updateServerUrl.isEmpty) return null;
-    if (!(Platform.isMacOS || Platform.isWindows || Platform.isLinux)) return null;
+    final desktop = Platform.isMacOS || Platform.isWindows || Platform.isLinux;
+    if (!desktop && !(Platform.isAndroid && installer != null)) return null;
     final info = await PackageInfo.fromPlatform();
     final prefs = await SharedPreferences.getInstance();
     return UpdateService(
@@ -50,7 +52,8 @@ class UpdateService {
         server: Uri.parse(AppIdentity.updateServerUrl),
         appId: AppIdentity.updateAppId,
         currentVersion: info.version,
-        installer: platformInstaller(PlatformInfo.current()),
+        installer: installer ?? platformInstaller(PlatformInfo.current()),
+        tempRoot: tempRoot,
       ),
       policy: UpdatePolicy(PrefsUpdateStateStore(prefs)),
     );
@@ -59,7 +62,7 @@ class UpdateService {
   final AppUpdater updater;
   final UpdatePolicy policy;
 
-  /// `macos` · `windows` · `linux`. 설치 후 안내 문구를 고른다.
+  /// `macos` · `windows` · `linux` · `android`. 설치 후 안내 문구를 고른다.
   final String os;
 
   /// 앱을 시작하고 첫 화면이 뜬 뒤 이만큼 기다렸다가 확인한다.
@@ -68,7 +71,7 @@ class UpdateService {
   final Future<void> Function() _quitApp;
   final Future<void> Function(Uri url) _openUrl;
 
-  static String _currentOs() => Platform.isMacOS ? 'macos' : (Platform.isWindows ? 'windows' : 'linux');
+  static String _currentOs() => Platform.operatingSystem;
 
   // 설치를 위한 종료. 어느 OS 든 먼저 앱의 WidgetsBindingObserver.didRequestAppExit 를 거친다 — 종료 직전에 정리할
   // 것(로그 flush, 저장, 저장 안 한 편집 묻기)은 거기에 둔다. 거기서 cancel 이면 끝내지 않는다.
@@ -208,8 +211,12 @@ class UpdateService {
       builder: (_) => UpdateDownloadDialog(updater: updater, info: info),
     );
     if (downloaded == null || !context.mounted) return;
-    final l10n = AppLocalizations.of(context);
+    await _install(context, downloaded);
+  }
 
+  /// 받은 파일을 OS 설치기에 넘기고 다음에 할 일을 안내한다.
+  Future<void> _install(BuildContext context, DownloadedUpdate downloaded) async {
+    final l10n = AppLocalizations.of(context);
     final InstallOutcome outcome;
     try {
       outcome = await updater.install(downloaded);
@@ -228,13 +235,41 @@ class UpdateService {
     if (!context.mounted) return;
 
     switch (outcome) {
+      case InstallOutcome.needsPermission:
+        // Android: "이 출처의 앱 설치" 설정 화면이 열렸다. 허용하고 돌아오면 받은 파일로 이어서 설치한다.
+        final again = await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialogContext) => UpdateMessageDialog(
+            title: l10n.updateAndroidPermissionTitle,
+            message: l10n.updateAndroidPermissionBody(AppIdentity.displayName),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: Text(l10n.updateCancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: Text(l10n.updateContinueInstall),
+              ),
+            ],
+          ),
+        );
+        if (!(again ?? false)) {
+          await updater.discard(downloaded);
+        } else if (context.mounted) {
+          await _install(context, downloaded);
+        }
       case InstallOutcome.openedForUser:
-        // macOS: DMG 창이 열렸다. 앱은 계속 실행된다.
+        // macOS: DMG 창, Android: 시스템 설치 화면이 열렸다. 앱은 계속 실행된다.
+        final android = os == 'android';
         await showDialog<void>(
           context: context,
           builder: (_) => UpdateMessageDialog(
-            title: l10n.updateMacosOpenedTitle,
-            message: l10n.updateMacosOpenedBody(AppIdentity.displayName),
+            title: android ? l10n.updateAndroidOpenedTitle : l10n.updateMacosOpenedTitle,
+            message: android
+                ? l10n.updateAndroidOpenedBody(AppIdentity.displayName)
+                : l10n.updateMacosOpenedBody(AppIdentity.displayName),
           ),
         );
       case InstallOutcome.installerStarted:
