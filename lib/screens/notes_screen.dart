@@ -29,7 +29,6 @@ import 'quick_capture_dialog.dart';
 import 'reminder_dialogs.dart';
 import 'share_sheet.dart';
 import '../theme/user_content.dart';
-import '../window/focus_tint.dart';
 import '../window/quick_capture.dart';
 import '../window/window_layout.dart';
 import 'board_view.dart';
@@ -664,13 +663,29 @@ class _NotesScreenState extends State<NotesScreen> with WidgetsBindingObserver {
       child: w,
     );
 
+    // 데스크톱은 OS 제목 표시줄의 아이콘·제목을 숨기고 여기서 대신 보인다 (title-bar.md §3).
+    final title = Row(
+      children: [
+        if (!isMobilePlatform) ...[
+          Image.asset(
+            AppIdentity.iconAsset,
+            width: 32,
+            height: 32,
+            filterQuality: FilterQuality.medium,
+            excludeFromSemantics: true,
+          ),
+          const SizedBox(width: 10),
+        ],
+        const Flexible(child: Text(AppIdentity.displayName, maxLines: 1, overflow: TextOverflow.ellipsis)),
+      ],
+    );
+
     if (narrow) {
       // 앱 이름은 좁아도 남긴다. 아이콘 간격을 줄여 자리를 만들고, 그래도 모자라면 말줄임표로 줄인다.
       Widget tight(Widget w) => sized(w, density: VisualDensity.compact);
       return AppBar(
-        flexibleSpace: const FocusTint(),
         titleSpacing: AppSpacing.md,
-        title: const Text(AppIdentity.displayName, maxLines: 1, overflow: TextOverflow.ellipsis),
+        title: title,
         actions: [
           tight(syncButton),
           if (!isMobilePlatform) tight(newNote), // 폰에서는 보드의 + 버튼을 쓴다
@@ -691,8 +706,7 @@ class _NotesScreenState extends State<NotesScreen> with WidgetsBindingObserver {
       );
     }
     return AppBar(
-      flexibleSpace: const FocusTint(),
-      title: const Text(AppIdentity.displayName),
+      title: title,
       actions: [
         sized(syncButton),
         sized(newNote),

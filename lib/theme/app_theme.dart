@@ -257,6 +257,8 @@ abstract final class AppTheme {
         centerTitle: false,
         // 앱 바 높이는 앱마다 따로 정하지 않고 여기서만 정한다 (ui-ux.md §4).
         toolbarHeight: dense ? 44 : kToolbarHeight,
+        // 데스크톱: 제목 표시줄과 한 덩어리가 된 앱 바의 아래쪽에만 구분선을 둔다 (title-bar.md §3).
+        shape: dense ? Border(bottom: BorderSide(color: scheme.outlineVariant)) : null,
         foregroundColor: hi,
         titleTextStyle: TextStyle(fontFamily: AppFonts.family, fontSize: dense ? 16 : 20, fontWeight: FontWeight.w700, color: hi),
       ),
