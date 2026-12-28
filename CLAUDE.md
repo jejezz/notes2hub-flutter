@@ -20,7 +20,7 @@ Google Drive로 동기화하는 Markdown 메모 앱(v0.6까지는 GitHub 저장�
 - **알람** = frontmatter `remind:`(UTC). 앱이 켜져 있을 때 `ReminderService`가 15초마다 확인해 시각이 지난 메모를 대화상자로 띄운다(확인=알람 삭제, 10분 뒤=미루기). 꺼져 있던 사이 지난 알람은 켤 때 나온다. Android·iOS·macOS는 `ReminderScheduler`(flutter_local_notifications)가 앞으로 올 알람을 OS에 예약해 앱이 꺼져 있어도 울린다(UTC 절대 시각, 알림 권한은 알람이 처음 생길 때 요청). Windows·Linux는 플러그인에 예약 알림이 없어 앱 안 알람만.
 - 전부 공유(선택적 공유 없음). 에디터는 Markdown 편집 + 미리보기.
 - 창: 크기·위치 기억, 화면 좌/우 가장자리 **도킹**(세로로 길게), 도킹된 상태에서 메모를 열면 폭을 **자동 확장**했다가 보드로 돌아오면 복원 (`lib/window/window_layout.dart`, 좁은 창 레이아웃 포함).
-- **제목 표시줄**: 규약 `title-bar.md` 적용(2026-12-28). OS가 그리는 제목 표시줄을 앱 바와 같은 색으로 잇고 제목은 숨긴다(`lib/window/title_bar_style.dart`, `windows/runner/title_bar.*`, `MainFlutterWindow.swift`의 `TitleBarStyle`, macOS는 실기기 미확인, Linux는 그대로). 파일을 여는 앱이 아니라서 앱 바와 창 제목에는 앱 이름만 둔다. `FocusTint`는 다시 넣지 않는다.
+- **제목 표시줄**: 규약 `title-bar.md` 적용(2026-12-28). OS가 그리는 제목 표시줄을 앱 바와 같은 색으로 잇고 제목은 숨긴다(`lib/window/title_bar_style.dart`, `windows/runner/title_bar.*`, `MainFlutterWindow.swift`의 `TitleBarStyle`, macOS는 실기기 확인(2026-12-29), Linux는 그대로). 파일을 여는 앱이 아니라서 앱 바와 창 제목에는 앱 이름만 둔다. `FocusTint`는 다시 넣지 않는다.
 - UI: 시작 화면 = 카드 **보드**(빠른 메모 입력창 + 날짜별 masonry 카드 + 동기화 칩), 카드를 열면 **전체 화면 편집 페이지**(←/Esc로 복귀). 보드·편집기 코드는 `lib/screens/board_view.dart`, `notes_screen.dart`.
 - **통합 테스트(`-d macos`)는 실제 앱의 키체인·컨테이너를 공유한다** — 테스트 전용 키/임시 폴더만 쓸 것.
 - 이미지 1MiB 이상이면 JPEG로 자동 변환(GIF/움직이는 이미지는 변환 없이 거부). 첨부는 `assets/`, 메모에서는 `../assets/<파일>`로 참조.
