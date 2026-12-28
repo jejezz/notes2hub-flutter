@@ -16,6 +16,7 @@ import 'fakes.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late Directory tmp;
+  late NoteStore store;
   late NotesController notes;
   late FakeEngine engine;
   late MemoryTokenStore tokens;
@@ -69,8 +70,9 @@ void main() {
     revoked = false;
     outage = false;
     tmp = Directory.systemTemp.createTempSync('notes2hub-svc');
+    store = NoteStore(notesDir: Directory('${tmp.path}/notes'), draftsDir: Directory('${tmp.path}/drafts'));
     notes = NotesController(
-      NoteStore(notesDir: Directory('${tmp.path}/notes'), draftsDir: Directory('${tmp.path}/drafts')),
+      store,
       draftDelay: const Duration(milliseconds: 5),
     );
     await notes.load();
@@ -78,9 +80,10 @@ void main() {
     tokens = MemoryTokenStore();
     svc = await make();
   });
-  tearDown(() {
+  tearDown(() async {
     svc.dispose();
     notes.dispose();
+    await store.idle(); // 초안 쓰기가 끝난 뒤에 폴더를 지운다
     tmp.deleteSync(recursive: true);
   });
 
@@ -205,6 +208,9 @@ void main() {
   });
 
   test('auto mode syncs once, shortly after the last save (debounced)', () async {
+    // 두 번 저장하는 사이(실제 파일 쓰기)에 타이머가 먼저 울리지 않게 넉넉히 둔다.
+    svc.dispose();
+    svc = await make(autoDelay: const Duration(milliseconds: 600));
     await svc.loginWithToken('good');
     await svc.connectRepo(repo);
     await svc.setAutoSync(true);
@@ -215,7 +221,7 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 20));
     notes.edit(id, 'ab');
     await notes.save(id); // restarts the timer
-    await Future<void>.delayed(const Duration(milliseconds: 250));
+    await Future<void>.delayed(const Duration(milliseconds: 1500));
     expect(engine.calls.where((c) => c == 'sync'), hasLength(1));
   });
 

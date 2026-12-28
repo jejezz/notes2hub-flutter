@@ -69,6 +69,7 @@ void main() {
 
   group('phone UI', () {
     late Directory tmp;
+    late NoteStore store;
     late NotesController c;
     late SyncService sync;
     late AppSettings settings;
@@ -84,9 +85,8 @@ void main() {
       addTearDown(() => tmp.deleteSync(recursive: true));
       SharedPreferences.setMockInitialValues({});
       await tester.runAsync(() async {
-        c = NotesController(
-          NoteStore(notesDir: Directory('${tmp.path}/notes'), draftsDir: Directory('${tmp.path}/drafts')),
-        );
+        store = NoteStore(notesDir: Directory('${tmp.path}/notes'), draftsDir: Directory('${tmp.path}/drafts'));
+        c = NotesController(store);
         await c.load();
         await c.capture('Phone note');
         sync = SyncService(
@@ -121,6 +121,14 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    /// 실제 파일·이미지 작업은 시간이 정해져 있지 않다 — [done]이 될 때까지 진행시킨다 (최대 10초).
+    Future<void> pumpUntil(WidgetTester tester, bool Function() done) async {
+      for (var i = 0; i < 500 && !done(); i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump();
+      }
+    }
+
     testWidgets('board: + button, pull to refresh, long-press menu instead of tiny edit/delete buttons', (tester) async {
       await pump(tester);
       expect(find.byType(FloatingActionButton), findsOneWidget);
@@ -147,7 +155,7 @@ void main() {
       await pump(tester);
       await tester.enterText(find.byType(TextField).first, 'sent from the button');
       await tester.tap(find.byIcon(Icons.send_rounded));
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+      await pumpUntil(tester, () => !store.isBusy);
       await tester.pumpAndSettle();
       expect(find.text('sent from the button'), findsOneWidget);
     });
@@ -190,10 +198,12 @@ void main() {
       }
       final png = Uint8List.fromList(img.encodePng(big, level: 1));
       expect(png.length, greaterThan(1024 * 1024));
+      final clip = File('${tmp.path}/clipboard.png')..writeAsBytesSync(png);
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('pasteboard'), (call) async {
         return switch (call.method) {
           'files' => <String>[],
-          'image' => png,
+          // Windows의 플러그인은 이미지를 임시 파일로 주고 그 경로를 돌려준다.
+          'image' => Platform.isWindows ? clip.path : png,
           _ => null,
         };
       });
@@ -203,8 +213,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ImageBusyOverlay), findsNothing);
       Actions.invoke(tester.element(find.byType(TextField).first), const PasteTextIntent(SelectionChangedCause.keyboard));
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
-      await tester.pump();
+      await pumpUntil(tester, () => find.byType(ImageBusyOverlay).evaluate().isNotEmpty);
 
       // 줄이는 동안: 진행 표시와 안내가 보이고, 그 아래 조작은 막힌다
       expect(find.byType(ImageBusyOverlay), findsOneWidget);

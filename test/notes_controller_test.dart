@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:notes2hub/notes/note.dart';
 import 'package:notes2hub/notes/note_store.dart';
 import 'package:notes2hub/notes/notes_controller.dart';
 
@@ -8,13 +9,76 @@ void main() {
   late Directory tmp;
   late NoteStore store;
 
-  NotesController make() => NotesController(store, draftDelay: const Duration(milliseconds: 10));
+  final made = <NotesController>[];
+
+  NotesController make() {
+    final c = NotesController(store, draftDelay: const Duration(milliseconds: 10));
+    made.add(c);
+    return c;
+  }
 
   setUp(() {
     tmp = Directory.systemTemp.createTempSync('notes2hub-test');
     store = NoteStore(notesDir: Directory('${tmp.path}/notes'), draftsDir: Directory('${tmp.path}/drafts'));
   });
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() async {
+    // 남은 초안 타이머와 파일 쓰기가 끝난 뒤에 폴더를 지운다.
+    for (final c in made) {
+      c.dispose();
+    }
+    made.clear();
+    await store.idle();
+    tmp.deleteSync(recursive: true);
+  });
+
+  test('a draft still being written cannot come back after save, revert or delete', () async {
+    final c = make();
+    await c.load();
+    for (var i = 0; i < 30; i++) {
+      final id = c.create();
+      c.edit(id, 'old text');
+      c.flush(); // 초안을 쓰기 시작한다
+      c.edit(id, 'new text');
+      switch (i % 3) {
+        case 0:
+          await c.save(id);
+        case 1:
+          await c.revert(id);
+        case 2:
+          await c.delete(id);
+      }
+      await store.idle();
+      expect(File('${tmp.path}/drafts/$id.md').existsSync(), isFalse, reason: 'round $i');
+    }
+  });
+
+  test('text typed while a save is running stays as an unsaved edit', () async {
+    final c = make();
+    await c.load();
+    final id = c.create();
+    c.edit(id, 'one');
+    final saving = c.save(id);
+    c.edit(id, 'one two');
+    await saving;
+    expect(c.isDirty(id), isTrue);
+    expect(c.noteById(id)!.body, 'one two');
+    c.flush();
+    await store.idle();
+    expect(File('${tmp.path}/notes/$id.md').readAsStringSync(), endsWith('one'));
+    expect(File('${tmp.path}/drafts/$id.md').readAsStringSync(), contains('one two'));
+  });
+
+  test('a failed write does not block the next one for the same note', () async {
+    final note = Note(id: 'x', created: DateTime.now(), updated: DateTime.now(), body: 'b');
+    File('${tmp.path}/drafts').writeAsStringSync('in the way'); // 폴더 자리에 파일이 있어 쓸 수 없다
+    final failed = expectLater(store.writeDraft(note), throwsA(isA<FileSystemException>()));
+    final saved = store.save(note);
+    await failed;
+    await saved.catchError((_) {});
+    expect(File('${tmp.path}/notes/x.md').existsSync(), isTrue);
+    expect(store.isBusy, isFalse);
+    File('${tmp.path}/drafts').deleteSync();
+  });
 
   test('new note has no file until saved; save writes notes/<id>.md', () async {
     final c = make();
@@ -42,6 +106,7 @@ void main() {
     await c.save(id);
     c.edit(id, 'v2 unsaved');
     await Future<void>.delayed(const Duration(milliseconds: 60)); // draft debounce
+    await store.idle();
 
     c = make();
     await c.load();
@@ -58,7 +123,7 @@ void main() {
     final id = c.create();
     c.edit(id, 'never saved');
     c.flush();
-    await Future<void>.delayed(const Duration(milliseconds: 30));
+    await store.idle();
 
     c = make();
     await c.load();
@@ -251,6 +316,9 @@ void main() {
     expect(file, contains('bookmarked: true'));
     expect(file, contains('body'), reason: 'disk body is still the saved one');
 
+    // 앱을 닫을 때처럼 초안 쓰기를 끝내고 다시 연다. 쓰는 도중에 읽으면 Windows에서 가끔 초안을 못 읽는다.
+    c.flush();
+    await store.idle();
     c = make();
     await c.load();
     c.select(id);

@@ -40,6 +40,7 @@ import 'sync/file_limit.dart';
 import 'sync/libgit2_engine.dart';
 import 'sync/sync_service.dart';
 import 'window/quick_capture.dart';
+import 'window/title_bar_style.dart';
 import 'window/window_layout.dart';
 import 'settings/app_settings.dart';
 import 'theme/app_theme.dart';
@@ -223,8 +224,8 @@ class _AppState extends State<App> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    widget.settings.addListener(_syncWindowBrightness);
-    _syncWindowBrightness();
+    widget.settings.addListener(_syncTitleBar);
+    _syncTitleBar();
     _loadNotes();
     widget.updates?.startAutomaticCheck(_navigatorKey);
   }
@@ -277,25 +278,29 @@ class _AppState extends State<App> with WidgetsBindingObserver {
   void dispose() {
     _reminderEvents?.cancel();
     _reminders.dispose();
-    widget.settings.removeListener(_syncWindowBrightness);
+    widget.settings.removeListener(_syncTitleBar);
     widget.sync.dispose();
     widget.notes.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
-  // 앱에서 다크를 골라도 OS가 라이트면 제목 표시줄은 밝게 남는다 (theming.md §4).
   @override
-  void didChangePlatformBrightness() => _syncWindowBrightness();
+  void didChangePlatformBrightness() => _syncTitleBar();
 
-  void _syncWindowBrightness() {
+  /// 제목 표시줄의 밝기(theming.md §4)와 색(title-bar.md)을 앱 테마에 맞춘다.
+  void _syncTitleBar() {
     if (!_isDesktop || Platform.isLinux) return;
     final brightness = switch (widget.settings.themeMode) {
       ThemeMode.light => Brightness.light,
       ThemeMode.dark => Brightness.dark,
       ThemeMode.system => WidgetsBinding.instance.platformDispatcher.platformBrightness,
     };
-    windowManager.setBrightness(brightness);
+    unawaited(windowManager.setBrightness(brightness));
+    final palette = widget.settings.accentPalette;
+    unawaited(applyTitleBarStyle(
+      brightness == Brightness.dark ? AppTheme.dark(palette: palette) : AppTheme.light(palette: palette),
+    ));
   }
 
   void _showAbout() {
