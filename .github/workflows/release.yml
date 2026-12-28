@@ -34,8 +34,8 @@ name: Release
 #   1. check  — the tag must equal pubspec.yaml's version, and every
 #               translation must be present (conventions/versioning.md,
 #               localization.md)
-#   2. build  — macOS / Windows / Linux in parallel (mobile is not released for now;
-#               the Android/iOS jobs were removed — see docs/MOBILE_RELEASE.md)
+#   2. build  — macOS / Windows / Linux / Android (APK) in parallel. iOS is not
+#               released (docs/MOBILE_RELEASE.md)
 #   3. release — only once all of them succeed, one GitHub Release with every
 #               asset plus SHA256SUMS.txt. If any build fails, nothing is
 #               published.
@@ -394,11 +394,94 @@ jobs:
           path: "*-linux-x64.tar.gz"
           if-no-files-found: error
 
+  # Installed directly from the GitHub Release — not Google Play, so no .aab.
+  # The signature must never change: Android refuses to install an APK signed
+  # with another key over the installed app (docs/MOBILE_RELEASE.md).
+  build-android:
+    needs: check
+    runs-on: ubuntu-latest
+    env:
+      FILE_NAME: ${{ needs.check.outputs.file_name }}
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      # Stop early: without the keystore Gradle would sign with a throwaway
+      # debug key, and without the Google values the app builds with Drive off.
+      - name: Restore the signing key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          NOTES2HUB_GOOGLE_DEVICE_CLIENT_ID: ${{ secrets.NOTES2HUB_GOOGLE_DEVICE_CLIENT_ID }}
+          NOTES2HUB_GOOGLE_DEVICE_CLIENT_SECRET: ${{ secrets.NOTES2HUB_GOOGLE_DEVICE_CLIENT_SECRET }}
+        run: |
+          MISSING=0
+          for v in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD \
+                   NOTES2HUB_GOOGLE_DEVICE_CLIENT_ID NOTES2HUB_GOOGLE_DEVICE_CLIENT_SECRET; do
+            if [ -z "${!v}" ]; then
+              echo "::error::The $v secret is missing — see docs/MOBILE_RELEASE.md"
+              MISSING=1
+            fi
+          done
+          [ "$MISSING" = 0 ] || exit 1
+          echo -n "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          # A backslash is an escape character in .properties files.
+          esc() { printf '%s' "${1//\\/\\\\}"; }
+          {
+            echo "storeFile=$RUNNER_TEMP/release.jks"
+            echo "storePassword=$(esc "$ANDROID_KEYSTORE_PASSWORD")"
+            echo "keyAlias=$(esc "$ANDROID_KEY_ALIAS")"
+            echo "keyPassword=$(esc "$ANDROID_KEY_PASSWORD")"
+          } > android/key.properties
+
+      - run: flutter pub get
+
+      # Phones sign in with their own Google client (docs/GOOGLE_DRIVE_SETUP.md).
+      - run: flutter build apk --release --target-platform android-arm64 --dart-define=NOTES2HUB_GITHUB_CLIENT_ID=${{ vars.NOTES2HUB_GITHUB_CLIENT_ID || secrets.NOTES2HUB_GITHUB_CLIENT_ID }} --dart-define=NOTES2HUB_GOOGLE_DEVICE_CLIENT_ID=${{ secrets.NOTES2HUB_GOOGLE_DEVICE_CLIENT_ID }} --dart-define=NOTES2HUB_GOOGLE_DEVICE_CLIENT_SECRET=${{ secrets.NOTES2HUB_GOOGLE_DEVICE_CLIENT_SECRET }}
+
+      # The certificate fingerprint is public. Compare it with the installed
+      # app's before the first install (docs/MOBILE_RELEASE.md).
+      - name: Check the signature
+        run: |
+          APK="${FILE_NAME}-${VERSION}-android-arm64.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "$APK"
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          CERTS=$("$APKSIGNER" verify --print-certs "$APK")
+          if grep -q "CN=Android Debug" <<< "$CERTS"; then
+            echo "::error::The APK is signed with a debug key"
+            exit 1
+          fi
+          grep -E "certificate SHA-(1|256) digest" <<< "$CERTS" | tee signer.txt
+          test -s signer.txt
+          { echo "### Android signing certificate"; echo '```'; cat signer.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove the signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks" android/key.properties
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: "*-android-arm64.apk"
+          if-no-files-found: error
+
   release:
     # Only when asked to publish, and only for a tag (conventions/tagging.md §3).
     if: github.ref_type == 'tag' && inputs.publish
     runs-on: ubuntu-latest
-    needs: [check, build-macos, build-windows, build-linux]
+    needs: [check, build-macos, build-windows, build-linux, build-android]
     permissions:
       contents: write
     steps:

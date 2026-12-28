@@ -110,7 +110,7 @@ gh secret set NOTES2HUB_GOOGLE_CLIENT_ID
 gh secret set NOTES2HUB_GOOGLE_CLIENT_SECRET
 ```
 
-릴리스는 데스크톱만 만들므로 `DEVICE` 값은 시크릿에 넣지 않아도 된다.
+릴리스에 Android APK가 들어가므로 `NOTES2HUB_GOOGLE_DEVICE_CLIENT_ID`와 `NOTES2HUB_GOOGLE_DEVICE_CLIENT_SECRET`도 넣는다. 없으면 `build-android`가 멈춘다.
 
 클라이언트의 secret은 배포한 실행 파일에서 꺼낼 수 있어 진짜 비밀은 아니다(그래서 데스크톱은 PKCE를 함께 쓴다).
 그래도 공개 저장소에는 커밋하지 않는다.
