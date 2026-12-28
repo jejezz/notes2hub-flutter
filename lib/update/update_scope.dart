@@ -13,7 +13,7 @@ import 'update_service.dart';
 class UpdateScope extends InheritedWidget {
   const UpdateScope({super.key, required this.service, required super.child});
 
-  /// null 이면 업데이트 확인을 쓰지 않는다 (모바일, UPDATE_SERVER 가 빈 값).
+  /// null 이면 업데이트 확인을 쓰지 않는다 (iOS, UPDATE_SERVER 가 빈 값).
   final UpdateService? service;
 
   static UpdateService? maybeOf(BuildContext context) =>

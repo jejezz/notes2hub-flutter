@@ -858,6 +858,25 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get updateAndroidOpenedTitle => 'The install screen is open';
+
+  @override
+  String updateAndroidOpenedBody(String appName) {
+    return 'Tap Update on the install screen. $appName closes while it is being installed.';
+  }
+
+  @override
+  String get updateAndroidPermissionTitle => 'Permission needed to install';
+
+  @override
+  String updateAndroidPermissionBody(String appName) {
+    return 'In the settings screen that opened, allow $appName to install apps, then come back and tap Continue.';
+  }
+
+  @override
+  String get updateContinueInstall => 'Continue';
+
+  @override
   String get updateWindowsInstallTitle => 'The installer is open';
 
   @override

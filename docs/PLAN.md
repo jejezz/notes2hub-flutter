@@ -92,7 +92,7 @@ assets/
 - 제목은 파일명이 아니라 본문 첫 줄/frontmatter로 관리 (이름 변경으로 인한 충돌 방지)
 - frontmatter: `id`, `created`, `updated`. **제목은 저장하지 않고 본문 첫 줄에서 뽑는다** (본문과 어긋나는 것·충돌 면적 방지)
 - 저장 전 편집본(초안)은 저장소 **밖** `<앱 데이터>/drafts/<id>.md`에 1초 debounce로 기록 → 비정상 종료 후 복구. 새 메모는 첫 저장 전까지 파일이 없다.
-- 앱 데이터 폴더: macOS `~/Library/Application Support/Notes2Hub`(샌드박스에선 컨테이너), Windows `%APPDATA%\Notes2Hub`, Linux `~/.config/Notes2Hub`. 메모는 `<앱 데이터>/data/notes/`
+- 앱 데이터 폴더: macOS `~/Library/Application Support/Notes2Hub`(v0.6까지는 샌드박스 컨테이너 안 — v0.7.0이 첫 실행 때 `SandboxMigration`으로 복사하고 예전 폴더는 남긴다), Windows `%APPDATA%\Notes2Hub`, Linux `~/.config/Notes2Hub`. 메모는 `<앱 데이터>/data/notes/`
 
 ## 4-1. Phase 2 구현 메모 (2026-10-04)
 

@@ -536,6 +536,25 @@
       }
     }
   },
+  "updateAndroidOpenedTitle": "The install screen is open",
+  "updateAndroidOpenedBody": "Tap Update on the install screen. {appName} closes while it is being installed.",
+  "@updateAndroidOpenedBody": {
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      }
+    }
+  },
+  "updateAndroidPermissionTitle": "Permission needed to install",
+  "updateAndroidPermissionBody": "In the settings screen that opened, allow {appName} to install apps, then come back and tap Continue.",
+  "@updateAndroidPermissionBody": {
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      }
+    }
+  },
+  "updateContinueInstall": "Continue",
   "updateWindowsInstallTitle": "The installer is open",
   "updateWindowsInstallBody": "{appName} must quit before it can be updated. Follow the installer's instructions.",
   "@updateWindowsInstallBody": {

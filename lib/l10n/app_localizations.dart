@@ -1565,6 +1565,36 @@ abstract class AppLocalizations {
   /// **'열린 창에서 {appName} 을(를) Applications 폴더로 끌어다 놓아 주세요. 실행 중이면 종료한 뒤 덮어쓰세요.'**
   String updateMacosOpenedBody(String appName);
 
+  /// No description provided for @updateAndroidOpenedTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'설치 화면을 열었습니다'**
+  String get updateAndroidOpenedTitle;
+
+  /// No description provided for @updateAndroidOpenedBody.
+  ///
+  /// In ko, this message translates to:
+  /// **'설치 화면에서 업데이트를 눌러 주세요. 설치하는 동안 {appName} 이(가) 종료됩니다.'**
+  String updateAndroidOpenedBody(String appName);
+
+  /// No description provided for @updateAndroidPermissionTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'설치 허용이 필요합니다'**
+  String get updateAndroidPermissionTitle;
+
+  /// No description provided for @updateAndroidPermissionBody.
+  ///
+  /// In ko, this message translates to:
+  /// **'열린 설정 화면에서 {appName} 의 앱 설치를 허용한 뒤, 돌아와서 계속을 눌러 주세요.'**
+  String updateAndroidPermissionBody(String appName);
+
+  /// No description provided for @updateContinueInstall.
+  ///
+  /// In ko, this message translates to:
+  /// **'계속'**
+  String get updateContinueInstall;
+
   /// No description provided for @updateWindowsInstallTitle.
   ///
   /// In ko, this message translates to:

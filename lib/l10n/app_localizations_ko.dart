@@ -839,6 +839,25 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get updateAndroidOpenedTitle => '설치 화면을 열었습니다';
+
+  @override
+  String updateAndroidOpenedBody(String appName) {
+    return '설치 화면에서 업데이트를 눌러 주세요. 설치하는 동안 $appName 이(가) 종료됩니다.';
+  }
+
+  @override
+  String get updateAndroidPermissionTitle => '설치 허용이 필요합니다';
+
+  @override
+  String updateAndroidPermissionBody(String appName) {
+    return '열린 설정 화면에서 $appName 의 앱 설치를 허용한 뒤, 돌아와서 계속을 눌러 주세요.';
+  }
+
+  @override
+  String get updateContinueInstall => '계속';
+
+  @override
   String get updateWindowsInstallTitle => '설치 프로그램을 열었습니다';
 
   @override

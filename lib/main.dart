@@ -31,6 +31,7 @@ import 'notes/notes_controller.dart';
 import 'notes/note.dart';
 import 'notes/reminder_notifications.dart';
 import 'notes/reminder_service.dart';
+import 'notes/sandbox_migration.dart';
 import 'screens/reminder_dialogs.dart';
 import 'screens/notes_screen.dart';
 import 'sync/ca_bundle.dart';
@@ -42,6 +43,7 @@ import 'window/quick_capture.dart';
 import 'window/window_layout.dart';
 import 'settings/app_settings.dart';
 import 'theme/app_theme.dart';
+import 'update/android_update.dart';
 import 'update/update_scope.dart';
 import 'update/update_service.dart';
 
@@ -84,6 +86,15 @@ Future<void> _main() async {
   await PlatformSpecific.initialize();
 
   final prefs = await SharedPreferences.getInstance();
+  final home = Platform.environment['HOME'];
+  if (Platform.isMacOS && home != null) {
+    // 설정과 메모를 읽기 전에 해야 한다.
+    await SandboxMigration(
+      home: home,
+      bundleId: (await PackageInfo.fromPlatform()).packageName,
+      target: await appDataDir(),
+    ).run(prefs);
+  }
   WindowLayout? windowLayout;
   Future<void> Function()? showWindow;
   if (_isDesktop) {
@@ -130,8 +141,11 @@ Future<void> _main() async {
     quickCapture = QuickCaptureHotkey(prefs: prefs);
     await quickCapture.init();
   }
-  // 데스크톱이 아니거나 UPDATE_SERVER 가 비어 있으면 null — 업데이트 확인 없음.
-  final updates = await UpdateService.create();
+  // iOS 이거나 UPDATE_SERVER 가 비어 있으면 null — 업데이트 확인 없음.
+  final updates = await UpdateService.create(
+    installer: Platform.isAndroid ? androidUpdateInstaller() : null,
+    tempRoot: Platform.isAndroid ? await androidUpdateDirectory() : null,
+  );
   // UpdateScope 는 MaterialApp 위 — 정보 창이 이것을 읽어 "업데이트 확인" 단추를 붙인다.
   runApp(UpdateScope(
     service: updates,

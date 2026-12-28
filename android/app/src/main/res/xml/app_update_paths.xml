@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 업데이트 APK만 내준다: 앱 캐시 폴더의 app_updates/ (lib/update/android_update.dart). -->
+<paths>
+    <cache-path name="app_updates" path="app_updates/"/>
+</paths>
