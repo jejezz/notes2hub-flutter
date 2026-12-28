@@ -58,17 +58,15 @@ https://www.googleapis.com/auth/drive.file
 - **클라이언트 보안 비밀번호(secret)는 만들 때 한 번만 보인다.** 바로 아래 5번에 옮긴다. 놓쳤으면 같은 화면에서
   새 비밀번호를 추가한다.
 
-### Android용 클라이언트
+### Android·iOS용 클라이언트
 
-Google 정책은 플랫폼마다 클라이언트를 따로 만들도록 한다. **같은 프로젝트**에서 유형 **Android**로 만든다.
+**같은 프로젝트**에서 유형 **TVs and Limited Input devices** → 이름 `Notes2Hub Device`로 하나 더 만든다. 앱에 뜬 코드를
+Google 페이지에 넣어 로그인한다. 폰을 쓰지 않으면 만들지 않아도 된다.
 
-- 패키지 이름: `art.zoomon.notes2hub`
-- SHA-1: APK를 서명한 키의 지문. 키마다 클라이언트를 하나씩 만든다(PC별 디버그 키, 릴리스 키). Google Play에는 올리지 않으므로 Play 앱 서명 키는 필요 없다.
-- secret은 없고, ID를 `dart_defines`에 넣지도 않는다.
-
-**앱 쪽은 아직 준비되지 않았다.** 지금 코드는 Android에서도 데스크톱과 같은 loopback 로그인을 쓰는데, Google은 이 방식을
-데스크톱용으로만 지원한다. Google Play 서비스(기기에 깔린 Google 구성 요소, 스토어 등록과는 무관)의 `AuthorizationClient`로 바꿔야 한다. 데스크톱에서 만든 `drive.file` 파일이 같은
-프로젝트의 Android 클라이언트에도 보이는지는 문서에 없어 실기기로 확인해야 한다.
+- Google은 데스크톱이 쓰는 loopback 방식을 폰에서는 지원하지 않는다. 이 유형은 `drive.file`을 지원하고, 서명 키(SHA-1)를
+  등록할 필요가 없으며, Google Play 서비스가 없는 기기에서도 된다. 원래 TV처럼 입력이 불편한 기기용 유형이다.
+- secret은 여기서도 만들 때 한 번만 보인다.
+- **먼저 확인할 것:** PC에서 만든 메모가 폰에서 보이는지. `drive.file`의 범위가 프로젝트인지 클라이언트인지 Google 문서에 없다.
 
 ## 5. 값 넣기
 
@@ -88,9 +86,13 @@ bash tool/build_secrets.sh pull   # 다른 PC에서 (값이 바뀐 뒤에는 pul
 ```json
 {
   "NOTES2HUB_GOOGLE_CLIENT_ID": "….apps.googleusercontent.com",
-  "NOTES2HUB_GOOGLE_CLIENT_SECRET": "…"
+  "NOTES2HUB_GOOGLE_CLIENT_SECRET": "…",
+  "NOTES2HUB_GOOGLE_DEVICE_CLIENT_ID": "….apps.googleusercontent.com",
+  "NOTES2HUB_GOOGLE_DEVICE_CLIENT_SECRET": "…"
 }
 ```
+
+`DEVICE`가 붙은 두 값은 Android·iOS 빌드에만 쓰인다. 비어 있으면 그 빌드에서 Drive가 꺼진다.
 
 실행은 `tool/flutter_local.sh run -d windows`, 또는:
 
@@ -108,19 +110,22 @@ gh secret set NOTES2HUB_GOOGLE_CLIENT_ID
 gh secret set NOTES2HUB_GOOGLE_CLIENT_SECRET
 ```
 
-데스크톱 앱의 client secret은 배포한 실행 파일에서 꺼낼 수 있어 진짜 비밀은 아니다(그래서 PKCE를 함께 쓴다).
+릴리스는 데스크톱만 만들므로 `DEVICE` 값은 시크릿에 넣지 않아도 된다.
+
+클라이언트의 secret은 배포한 실행 파일에서 꺼낼 수 있어 진짜 비밀은 아니다(그래서 데스크톱은 PKCE를 함께 쓴다).
 그래도 공개 저장소에는 커밋하지 않는다.
 
 ## 6. 확인
 
 1. 설정 → **Google 계정으로 로그인**(GitHub를 쓰던 기기는 **Google Drive로 옮기기**).
-2. 브라우저에서 승인하면 앱이 자동으로 이어진다.
+2. 브라우저에서 승인하면 앱이 자동으로 이어진다. 폰은 앱에 뜬 코드를 Google 페이지에 넣고 승인한다.
 3. Drive에 `Notes2Hub` 폴더가 생기고 그 안에 `notes/`, `assets/`, `notes2hub.json`이 보인다.
 
 | 증상 | 원인 |
 |---|---|
 | 설정에 Google Drive가 안 보임 | 빌드에 값이 없음 (5번) |
 | `client_secret is missing` | secret을 넣지 않음 (5번) |
+| 폰에서 `invalid_client` | 유형이 TVs and Limited Input devices가 아니거나 secret이 틀림 (4번) |
 | `redirect_uri_mismatch` | 유형이 데스크톱 앱이 아님 (4번) |
 | `access_denied` / 테스트 중이라는 안내 | 게시하지 않음 (3번) |
 | 7일마다 다시 로그인 | 게시하지 않음 (3번) |

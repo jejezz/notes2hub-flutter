@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../drive/google_auth.dart';
 import '../l10n/app_localizations.dart';
 import '../platform_kind.dart';
 import '../sync/sync_service.dart';
@@ -35,12 +37,14 @@ class _DriveDialog extends StatefulWidget {
   State<_DriveDialog> createState() => _DriveDialogState();
 }
 
-class _DriveDialogState extends State<_DriveDialog> {
+class _DriveDialogState extends State<_DriveDialog> with WidgetsBindingObserver {
   late _Phase _phase = _Phase.intro;
   MigrationStep _step = MigrationStep.github;
   bool? _archive; // null = 아직 확인 중
   Completer<void> _cancel = Completer<void>();
+  Completer<void> _wake = Completer<void>();
   Uri? _url;
+  String? _code; // Android·iOS에서 Google 페이지에 넣을 코드
   String? _error;
   bool _wrongAccount = false;
   bool _needsGitHub = false;
@@ -50,6 +54,7 @@ class _DriveDialogState extends State<_DriveDialog> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     if (!widget.migrate) {
       unawaited(_run());
     } else if (sync.moved == null) {
@@ -61,33 +66,55 @@ class _DriveDialogState extends State<_DriveDialog> {
     }
   }
 
+  // 브라우저에서 승인하고 돌아오면 바로 확인한다 (iOS는 앱이 뒤에 있는 동안 대기가 멈춘다).
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _wake.complete();
+      _wake = Completer<void>();
+    }
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     if (!_cancel.isCompleted) _cancel.complete();
     super.dispose();
   }
 
   Future<void> _openBrowser(Uri url) async {
     if (mounted) setState(() => _url = url);
-    // 폰은 앱 안의 브라우저 탭으로 연다 — 앱이 뒤로 가면 승인 결과를 받을 수 없다.
-    await launchUrl(url, mode: isMobilePlatform ? LaunchMode.inAppBrowserView : LaunchMode.externalApplication);
+    await launchUrl(url, mode: LaunchMode.externalApplication);
   }
 
   Future<bool> _signIn() async {
-    setState(() => _phase = _Phase.signIn);
+    setState(() {
+      _phase = _Phase.signIn;
+      _url = null;
+      _code = null;
+    });
     _cancel = Completer<void>();
-    final ok = await sync.signInGoogle(
+    if (isMobilePlatform) {
+      return sync.signInGoogleWithCode(showCode: _showCode, cancelled: _cancel.future, wake: () => _wake.future);
+    }
+    return sync.signInGoogle(
       openBrowser: _openBrowser,
       donePage: AppLocalizations.of(context).driveSignInDonePage,
       cancelled: _cancel.future,
     );
-    if (isMobilePlatform) {
-      try {
-        await closeInAppWebView();
-      } catch (_) {}
-    }
-    return ok;
   }
+
+  void _showCode(GoogleDeviceCode code) {
+    if (!mounted) return;
+    setState(() {
+      _code = code.userCode;
+      _url = code.verificationUrl;
+    });
+    // 코드를 볼 틈 없이 브라우저가 덮이지 않도록: 복사만 하고 브라우저는 사용자가 연다.
+    unawaited(_copyCode());
+  }
+
+  Future<void> _copyCode() => Clipboard.setData(ClipboardData(text: _code!));
 
   Future<void> _run({bool otherAccount = false, bool acceptAccount = false}) async {
     await Future<void>.value(); // initState에서 불려도 context를 쓸 수 있게
@@ -157,7 +184,27 @@ class _DriveDialogState extends State<_DriveDialog> {
             children: [
               ...switch (_phase) {
                 _Phase.signIn => [
-                  Text(l10n.driveSignInHint, style: theme.textTheme.bodyMedium),
+                  if (!isMobilePlatform)
+                    Text(l10n.driveSignInHint, style: theme.textTheme.bodyMedium)
+                  else if (_code case final code?) ...[
+                    Text(l10n.loginDeviceStepMobile, style: theme.textTheme.bodyMedium),
+                    const SizedBox(height: AppSpacing.md),
+                    Center(
+                      child: FittedBox(fit: BoxFit.scaleDown, child: SelectableText(code, style: theme.textTheme.headlineMedium)),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Center(
+                      child: OutlinedButton(
+                        onPressed: () async {
+                          await _copyCode();
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.loginCodeCopied)));
+                          }
+                        },
+                        child: Text(l10n.loginCopyCode),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: AppSpacing.md),
                   Text(l10n.driveScopeHint, style: theme.textTheme.bodySmall),
                   const SizedBox(height: AppSpacing.lg),
@@ -201,13 +248,16 @@ class _DriveDialogState extends State<_DriveDialog> {
       ),
       actions: switch (_phase) {
         _Phase.signIn => [
-          TextButton(onPressed: _url == null ? null : () => _openBrowser(_url!), child: Text(l10n.driveReopenBrowser)),
+          if (!isMobilePlatform)
+            TextButton(onPressed: _url == null ? null : () => _openBrowser(_url!), child: Text(l10n.driveReopenBrowser)),
           TextButton(
             onPressed: () {
               if (!_cancel.isCompleted) _cancel.complete();
             },
             child: Text(l10n.commonCancel),
           ),
+          if (isMobilePlatform)
+            FilledButton(onPressed: _url == null ? null : () => _openBrowser(_url!), child: Text(l10n.loginOpenBrowser)),
         ],
         // 올리는 도중에는 닫지 않는다.
         _Phase.working => const <Widget>[],

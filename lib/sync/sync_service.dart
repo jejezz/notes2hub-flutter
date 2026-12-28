@@ -349,9 +349,18 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
     required Future<void> Function(Uri url) openBrowser,
     required String donePage,
     Future<void>? cancelled,
-  }) async {
+  }) => _googleSignedIn(_drive!.auth.signIn(openBrowser: openBrowser, donePage: donePage, cancelled: cancelled));
+
+  /// Android·iOS: 코드를 Google 페이지에 넣어 로그인한다. 사용자가 그만두면 false.
+  Future<bool> signInGoogleWithCode({
+    required void Function(GoogleDeviceCode code) showCode,
+    Future<void>? cancelled,
+    Future<void> Function()? wake,
+  }) => _googleSignedIn(_drive!.auth.signInDevice(showCode: showCode, cancelled: cancelled, wake: wake));
+
+  Future<bool> _googleSignedIn(Future<bool> signIn) async {
+    if (!await signIn) return false;
     final d = _drive!;
-    if (!await d.auth.signIn(openBrowser: openBrowser, donePage: donePage, cancelled: cancelled)) return false;
     final DriveUser user;
     try {
       user = await d.engine.api.user();

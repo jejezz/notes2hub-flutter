@@ -146,10 +146,12 @@ Future<void> _main() async {
 
 /// Google OAuth 값이 들어 있는 빌드에서만 있다 (docs/GOOGLE_DRIVE_SETUP.md).
 Future<DriveBackend?> _driveBackend(Directory base) async {
-  if (kGoogleClientId.isEmpty) return null;
+  // 갱신 토큰은 받은 클라이언트로만 쓸 수 있으므로 한 기기는 늘 같은 것을 쓴다.
+  final clientId = _isDesktop ? kGoogleClientId : kGoogleDeviceClientId;
+  if (clientId.isEmpty) return null;
   final auth = GoogleAuth(
-    clientId: kGoogleClientId,
-    clientSecret: kGoogleClientSecret,
+    clientId: clientId,
+    clientSecret: _isDesktop ? kGoogleClientSecret : kGoogleDeviceClientSecret,
     tokens: SecureTokenStore(key: 'google_refresh_token'),
   );
   return DriveBackend(

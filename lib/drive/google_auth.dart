@@ -9,7 +9,7 @@ import 'package:http/http.dart' as http;
 import '../auth/token_store.dart';
 
 class GoogleAuthException implements Exception {
-  const GoogleAuthException(this.message, {this.revoked = false, this.offline = false});
+  const GoogleAuthException(this.message, {this.revoked = false, this.offline = false, this.code});
 
   final String message;
 
@@ -17,12 +17,23 @@ class GoogleAuthException implements Exception {
   final bool revoked;
   final bool offline;
 
+  /// Google이 준 오류 코드 (`authorization_pending` 등).
+  final String? code;
+
   @override
   String toString() => message;
 }
 
-/// Google 로그인: 기본 브라우저에서 승인하고 `http://127.0.0.1:<port>`로 돌려받는다(PKCE).
-/// 코드를 옮겨 적을 필요가 없다. 갱신 토큰만 OS 보안 저장소에 두고, 1시간짜리 액세스 토큰은 메모리에만 둔다.
+/// 사용자가 Google 페이지([verificationUrl])에 넣을 코드.
+class GoogleDeviceCode {
+  const GoogleDeviceCode({required this.userCode, required this.verificationUrl});
+
+  final String userCode;
+  final Uri verificationUrl;
+}
+
+/// Google 로그인. 데스크톱([signIn])은 기본 브라우저에서 승인하고 `http://127.0.0.1:<port>`로 돌려받는다(PKCE).
+/// Google이 loopback을 지원하지 않는 Android·iOS([signInDevice])는 화면의 코드를 Google 페이지에 넣는다. 갱신 토큰만 OS 보안 저장소에 두고, 1시간짜리 액세스 토큰은 메모리에만 둔다.
 ///
 /// 권한은 `drive.file` 하나 — 이 앱이 만든 파일만 보고, 사용자의 다른 Drive 파일은 볼 수 없다.
 class GoogleAuth {
@@ -33,6 +44,8 @@ class GoogleAuth {
     http.Client? client,
     this.authEndpoint = 'https://accounts.google.com/o/oauth2/v2/auth',
     this.tokenEndpoint = 'https://oauth2.googleapis.com/token',
+    this.deviceEndpoint = 'https://oauth2.googleapis.com/device/code',
+    this.sleep = _sleep,
     this.timeout = const Duration(seconds: 30),
   }) : _client = client ?? http.Client();
 
@@ -43,6 +56,8 @@ class GoogleAuth {
   final TokenStore tokens;
   final String authEndpoint;
   final String tokenEndpoint;
+  final String deviceEndpoint;
+  final Future<void> Function(Duration) sleep;
   final Duration timeout;
   final http.Client _client;
 
@@ -94,18 +109,65 @@ class GoogleAuth {
         'redirect_uri': redirect,
         'code_verifier': verifier,
       });
-      if (!'${j['scope'] ?? scope}'.split(' ').contains(scope)) {
-        throw const GoogleAuthException('Google Drive permission was not granted');
-      }
-      final refresh = j['refresh_token'];
-      if (refresh is! String || refresh.isEmpty) throw const GoogleAuthException('Google returned no refresh token');
-      await tokens.write(refresh);
-      _refresh = refresh;
-      _accept(j);
+      await _signedIn(j);
       return true;
     } finally {
       await server.close(force: true);
     }
+  }
+
+  /// 코드를 받아 [showCode]로 보여 주고, 사용자가 Google 페이지에 넣고 승인할 때까지 기다린다.
+  /// [cancelled]가 끝나면 그만두고 false. [wake]가 주는 Future가 끝나면 기다리지 않고 바로 확인한다
+  /// (승인하고 앱으로 돌아왔을 때).
+  Future<bool> signInDevice({
+    required void Function(GoogleDeviceCode code) showCode,
+    Future<void>? cancelled,
+    Future<void> Function()? wake,
+  }) async {
+    var stop = false;
+    final cancel = cancelled?.then((_) => stop = true);
+    final d = await _post(deviceEndpoint, {'client_id': clientId, 'scope': scope}, expect: 'device_code');
+    if (stop) return false;
+    final user = d['user_code'], url = d['verification_url'];
+    if (user is! String || url is! String) throw const GoogleAuthException('Google returned no sign-in code');
+    var interval = (d['interval'] as num?)?.toInt() ?? 5;
+    final deadline = DateTime.now().add(Duration(seconds: (d['expires_in'] as num?)?.toInt() ?? 1800));
+    showCode(GoogleDeviceCode(userCode: user, verificationUrl: Uri.parse(url)));
+    while (DateTime.now().isBefore(deadline)) {
+      await Future.any<void>([sleep(Duration(seconds: interval)), ?wake?.call(), ?cancel]);
+      if (stop) return false;
+      final Map<String, dynamic> j;
+      try {
+        j = await _token({
+          'grant_type': 'urn:ietf:params:oauth:grant-type:device_code',
+          'device_code': d['device_code'] as String,
+        });
+      } on GoogleAuthException catch (e) {
+        if (stop) return false;
+        if (e.code == 'slow_down') interval += 5;
+        // 폰에서 브라우저를 오가는 사이 네트워크가 잠깐 끊길 수 있다 — 다음 확인에서 다시 한다.
+        if (e.offline || e.code == 'slow_down' || e.code == 'authorization_pending') continue;
+        if (e.code == 'expired_token') break;
+        if (e.code == 'access_denied') throw const GoogleAuthException('Google: access_denied', code: 'access_denied');
+        rethrow;
+      }
+      if (stop) return false;
+      await _signedIn(j);
+      return true;
+    }
+    throw const GoogleAuthException('The code expired. Please try again.', code: 'expired_token');
+  }
+
+  /// 로그인으로 받은 토큰을 확인하고 저장한다.
+  Future<void> _signedIn(Map<String, dynamic> j) async {
+    if (!'${j['scope'] ?? scope}'.split(' ').contains(scope)) {
+      throw const GoogleAuthException('Google Drive permission was not granted');
+    }
+    final refresh = j['refresh_token'];
+    if (refresh is! String || refresh.isEmpty) throw const GoogleAuthException('Google returned no refresh token');
+    await tokens.write(refresh);
+    _refresh = refresh;
+    _accept(j);
   }
 
   /// 승인 결과가 담긴 요청 하나를 기다린다. 브라우저가 함께 보내는 favicon 요청이나, state가 맞지 않는
@@ -157,14 +219,17 @@ class GoogleAuth {
     _expires = DateTime.now().add(Duration(seconds: max(0, secs - 300)));
   }
 
-  Future<Map<String, dynamic>> _token(Map<String, String> body) async {
+  Future<Map<String, dynamic>> _token(Map<String, String> body) => _post(tokenEndpoint, {
+    'client_id': clientId,
+    if (clientSecret.isNotEmpty) 'client_secret': clientSecret,
+    ...body,
+  }, expect: 'access_token');
+
+  /// 성공 응답에는 문자열 [expect]가 있어야 한다.
+  Future<Map<String, dynamic>> _post(String endpoint, Map<String, String> body, {required String expect}) async {
     final http.Response res;
     try {
-      res = await _client.post(Uri.parse(tokenEndpoint), body: {
-        'client_id': clientId,
-        if (clientSecret.isNotEmpty) 'client_secret': clientSecret,
-        ...body,
-      }).timeout(timeout);
+      res = await _client.post(Uri.parse(endpoint), body: body).timeout(timeout);
     } on Exception catch (e) {
       throw GoogleAuthException('Network error: ${e.runtimeType}', offline: true);
     }
@@ -172,13 +237,14 @@ class GoogleAuth {
     try {
       j = jsonDecode(res.body);
     } catch (_) {}
-    if (res.statusCode == 200 && j is Map<String, dynamic> && j['access_token'] is String) return j;
+    if (res.statusCode == 200 && j is Map<String, dynamic> && j[expect] is String) return j;
     // 응답 본문을 통째로 남기지 않는다 — 오류 코드와 설명만.
-    final code = j is Map ? j['error'] : null, desc = j is Map ? j['error_description'] : null;
+    final code = j is Map ? j['error'] ?? j['error_code'] : null, desc = j is Map ? j['error_description'] : null;
     throw GoogleAuthException(
       'Google sign-in failed (${res.statusCode}): ${code ?? 'unexpected response'}${desc == null ? '' : ' — $desc'}',
       revoked: code == 'invalid_grant',
       offline: res.statusCode >= 500,
+      code: code is String ? code : null,
     );
   }
 
@@ -189,6 +255,8 @@ class GoogleAuth {
     _refresh = null;
     _access = null;
   }
+
+  static Future<void> _sleep(Duration d) => Future<void>.delayed(d);
 
   static String _random(int length) {
     const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';

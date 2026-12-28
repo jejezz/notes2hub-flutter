@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:git2dart/git2dart.dart' as git;
 import 'package:http/http.dart' as http;
@@ -14,6 +16,7 @@ import 'package:notes2hub/l10n/app_localizations.dart';
 import 'package:notes2hub/notes/note.dart';
 import 'package:notes2hub/notes/note_store.dart';
 import 'package:notes2hub/notes/notes_controller.dart';
+import 'package:notes2hub/platform_kind.dart';
 import 'package:notes2hub/screens/drive_dialog.dart';
 import 'package:notes2hub/screens/settings_dialog.dart';
 import 'package:notes2hub/settings/app_settings.dart';
@@ -346,7 +349,7 @@ void main() {
 
   group('UI', () {
     late Directory tmp;
-    Future<SyncService> make(WidgetTester tester, {Map<String, Object> prefs = const {}, bool drive = true}) async {
+    Future<SyncService> make(WidgetTester tester, {Map<String, Object> prefs = const {}, bool drive = true, http.Client? google}) async {
       SharedPreferences.setMockInitialValues(prefs);
       tmp = Directory.systemTemp.createTempSync('n2h-ui');
       addTearDown(() => tmp.deleteSync(recursive: true));
@@ -355,7 +358,7 @@ void main() {
         prefs: await tester.runAsync(SharedPreferences.getInstance).then((v) => v!),
         tokens: MemoryTokenStore(), engine: FakeEngine(), notes: notes,
         drive: !drive ? null : DriveBackend(
-          auth: GoogleAuth(clientId: 'c', clientSecret: '', tokens: MemoryTokenStore()),
+          auth: GoogleAuth(clientId: 'c', clientSecret: '', tokens: MemoryTokenStore(), client: google),
           engine: DriveSyncEngine(dir: tmp, stateFile: File('${tmp.path}/s'), api: FakeDrive().api(), appVersion: '0.7.0')),
       );
       addTearDown(sync.dispose);
@@ -399,6 +402,35 @@ void main() {
       await open(tester, (c) => showSettingsDialog(c, s));
       expect(find.text('Google Drive'), findsNothing);
       expect(find.text('GitHub로 로그인'), findsOneWidget);
+    });
+
+    testWidgets('phone: sign-in shows a code to enter, and cancel closes it', (tester) async {
+      debugIsMobile = true;
+      addTearDown(() => debugIsMobile = null);
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String;
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      final s = await make(tester, google: MockClient((req) async => req.url.path.endsWith('/device/code')
+          ? http.Response('{"device_code":"d","user_code":"ABC-DEF-GHI","verification_url":"https://www.google.com/device","interval":5}', 200)
+          : http.Response('{"error":"authorization_pending"}', 428)));
+      await open(tester, (_) {}, size: const Size(320, 640));
+      final context = tester.element(find.text('go'));
+      unawaited(showDriveConnectDialog(context, s));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.text('ABC-DEF-GHI'), findsOneWidget);
+      expect(find.text('브라우저 열기'), findsOneWidget);
+      expect(copied, 'ABC-DEF-GHI');
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('취소'));
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+      expect(find.text('ABC-DEF-GHI'), findsNothing);
+      expect(s.driveSignedIn, isFalse);
     });
 
     testWidgets('migration dialog explains and offers archiving', (tester) async {

@@ -7,7 +7,7 @@ Conventions: conventions-v1 (jejezz/application-release-templates).
 Google Drive로 동기화하는 Markdown 메모 앱(v0.6까지는 GitHub 저장소). 서버/구독 없이 무료로 동작하고, 한 PC에서 쓰다가 다른 PC로 옮겨도 이어서 쓸 수 있다. 설계 전체는 [docs/PLAN.md](docs/PLAN.md).
 
 ## 동기화: Google Drive (2026-12-28 전환, docs/PLAN.md §12)
-- `lib/drive/`: `google_auth.dart`(브라우저 + loopback + PKCE, 범위는 `drive.file` 하나 — 넓히면 Google 심사 대상), `drive_api.dart`(REST), `drive_sync_engine.dart`(`SyncEngine` 구현, 파일 단위 3-way MD5 비교, 기준 상태는 `<앱 데이터>/drive_state.json`).
+- `lib/drive/`: `google_auth.dart`(데스크톱은 브라우저 + loopback + PKCE, Android·iOS는 코드 입력 — 클라이언트가 따로다. 범위는 `drive.file` 하나 — 넓히면 Google 심사 대상), `drive_api.dart`(REST), `drive_sync_engine.dart`(`SyncEngine` 구현, 파일 단위 3-way MD5 비교, 기준 상태는 `<앱 데이터>/drive_state.json`).
 - **원격에 없다고 로컬 메모를 지우지 않는다**: 폴더 id가 바뀌면 기준을 버리고, 파일은 직접 조회해 휴지통인지 확인한 뒤에만 지운다.
 - **형식 번호 `kDataFormat`**(`lib/sync/data_format.dart`)은 예전 앱이 읽거나 쓰면 데이터가 망가지는 변경을 할 때만 올린다. 원격이 더 높으면 앱은 읽기·쓰기를 모두 멈추고 업데이트를 요구한다. frontmatter의 모르는 항목은 `Note.extra`가 보존한다.
 - **GitHub는 옮기기 전용**: `SyncService.migrateToDrive`. 옮기면 저장소에 `.notes2hub/moved.json`(새 앱용)과 `notes/notes2hub-moved.md`(예전 앱용 안내, 알람으로 뜬다)를 남기고, 선택하면 저장소를 보관(읽기 전용)한다. 새 앱은 표시를 보면 GitHub 동기화를 멈춘다.
