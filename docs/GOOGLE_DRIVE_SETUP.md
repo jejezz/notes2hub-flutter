@@ -30,6 +30,19 @@ https://www.googleapis.com/auth/drive.file
 앱이 만든 파일만 보는 **민감하지 않은** 범위라 Google의 앱 심사가 필요 없다. `drive`나 `drive.readonly`를 넣으면
 심사 대상이 되므로 넣지 않는다.
 
+### 브랜딩(Branding) — 게시하려면 먼저 채운다
+
+| 항목 | 값 |
+|---|---|
+| 로고 | **비워 둔다** (게시된 앱에 올리면 확인 절차가 필요해진다) |
+| 홈페이지 | `https://c-a3f19c04.rtc.zoomon.art/repos/en/apps/notes2hub/` |
+| 개인정보처리방침 | `https://c-a3f19c04.rtc.zoomon.art/repos/en/apps/notes2hub/privacy/` |
+| 서비스 약관 | `https://c-a3f19c04.rtc.zoomon.art/repos/en/apps/notes2hub/terms/` |
+| 승인된 도메인 | `zoomon.art` |
+
+세 페이지의 소스는 `introduce-public-repos` 저장소의 `content/apps/notes2hub*.json`이다. 앱이 다루는 데이터가 바뀌면
+방침도 함께 고친다. 한국어 페이지는 주소에서 `/en`을 뺀 것이다.
+
 ## 3. 게시 상태를 "프로덕션"으로 — 꼭 해야 한다
 
 **대상(Audience) → 앱 게시(Publish app)**. "테스트" 상태로 두면 **로그인이 7일마다 풀리고**, 테스트 사용자로 등록한
