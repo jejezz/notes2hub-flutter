@@ -12,6 +12,7 @@ class Note {
     this.bookmarked = false,
     this.deletedAt,
     this.remindAt,
+    this.extra = const [],
   });
 
   final String id;
@@ -30,6 +31,11 @@ class Note {
   /// 알람 시각 (frontmatter `remind:`). 이 시각이 되면 앱이 메모 내용을 띄운다. 확인하면 지워진다.
   /// 메모 파일에 들어 있어서 동기화로 다른 PC에도 따라간다.
   final DateTime? remindAt;
+
+  /// 이 버전이 모르는 frontmatter 줄들. 새 버전 앱이 넣은 항목을 예전 앱이 저장하면서 지우지 않게 그대로 되쓴다.
+  final List<String> extra;
+
+  static const _known = {'id', 'created', 'updated', 'bookmarked', 'remind', 'deleted'};
 
   bool get isTrashed => deletedAt != null;
 
@@ -120,6 +126,7 @@ class Note {
         bookmarked: bookmarked ?? this.bookmarked,
         deletedAt: restore ? null : (deletedAt ?? this.deletedAt),
         remindAt: clearRemind ? null : (remindAt ?? this.remindAt),
+        extra: extra,
       );
 
   bool matches(String query) {
@@ -134,6 +141,7 @@ class Note {
       '${bookmarked ? 'bookmarked: true\n' : ''}'
       '${remindAt != null ? 'remind: ${remindAt!.toUtc().toIso8601String()}\n' : ''}'
       '${deletedAt != null ? 'deleted: ${deletedAt!.toUtc().toIso8601String()}\n' : ''}'
+      '${extra.map((l) => '$l\n').join()}'
       '---\n'
       '$body';
 
@@ -145,9 +153,15 @@ class Note {
       final end = text.indexOf('\n---\n', 3);
       if (end != -1) {
         final meta = <String, String>{};
+        final extra = <String>[];
         for (final line in text.substring(4, end).split('\n')) {
           final i = line.indexOf(':');
-          if (i > 0) meta[line.substring(0, i).trim()] = line.substring(i + 1).trim();
+          final key = i > 0 ? line.substring(0, i).trim() : '';
+          if (_known.contains(key) && !line.startsWith(' ')) {
+            meta[key] = line.substring(i + 1).trim();
+          } else if (line.trim().isNotEmpty) {
+            extra.add(line);
+          }
         }
         final created = DateTime.tryParse(meta['created'] ?? '') ?? fallbackTime;
         return Note(
@@ -158,6 +172,7 @@ class Note {
           bookmarked: meta['bookmarked'] == 'true',
           deletedAt: DateTime.tryParse(meta['deleted'] ?? ''),
           remindAt: DateTime.tryParse(meta['remind'] ?? ''),
+          extra: extra,
         );
       }
     }
@@ -178,5 +193,5 @@ Note conflictCopyOf(Note ours, {required String newId, required String label, re
   } else {
     lines[i] = '${lines[i].trimRight()} $suffix';
   }
-  return Note(id: newId, created: ours.created, updated: now, body: lines.join('\n'));
+  return Note(id: newId, created: ours.created, updated: now, body: lines.join('\n'), extra: ours.extra);
 }

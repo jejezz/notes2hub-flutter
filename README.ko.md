@@ -9,7 +9,7 @@
 <h1 align="center">Notes2Hub</h1>
 
 <p align="center">
-  <b>내 GitHub 저장소</b>로 동기화하는 Markdown 메모 앱 — 서버나 구독 없이 여러 PC에서 이어서 씁니다.
+  <b>내 Google Drive</b>로 동기화하는 Markdown 메모 앱 — 서버나 구독 없이 여러 PC에서 이어서 씁니다.
 </p>
 
 <p align="center">
@@ -30,8 +30,9 @@
 
 ## 기능
 
-- **내 메모, 내 GitHub 저장소** — 메모 하나가 내가 가진 저장소의 Markdown 파일 하나(`notes/<id>.md`)입니다. 무료이고 서버도 구독도 없으며, 앱이 없어도 메모를 읽을 수 있습니다.
-- **저장과 동기화는 별개** — *저장*(⌘S)은 로컬 파일에만 씁니다. *동기화*(⇧⌘S)가 git 작업(커밋, 병합, push)을 합니다. 기본은 수동이고, 저장 30초 뒤 자동으로 바꿀 수 있습니다.
+- **내 메모, 내 Google Drive** — Google 계정으로 로그인하면 끝입니다. 메모 하나가 내 Drive의 `Notes2Hub` 폴더에 있는 Markdown 파일 하나(`notes/<id>.md`)라서, 앱이 없어도 메모를 읽을 수 있습니다. 앱은 자기가 만든 파일만 볼 수 있습니다.
+- **GitHub에서 옮기기** — v0.6까지 GitHub 저장소로 동기화하던 메모는 설정의 *Google Drive로 옮기기*로 한 번에 옮깁니다. 다른 기기는 앱을 업데이트하면 이어서 옮기라고 안내합니다.
+- **저장과 동기화는 별개** — *저장*(⌘S)은 로컬 파일에만 씁니다. *동기화*(⇧⌘S)가 Google Drive와 주고받습니다. 기본은 수동이고, 저장 30초 뒤 자동으로 바꿀 수 있습니다.
 - **여러 PC에서 안전하게** — 시작할 때, 창으로 돌아올 때, 5분마다 가져옵니다. 두 PC에서 같은 메모를 고치면 원격 내용이 본 메모가 되고 내 내용은 "(충돌 …)" 사본으로 남습니다 — 덮어쓰는 일도, 충돌 표시를 직접 지우는 일도 없습니다.
 - **목록이 아닌 보드** — 빠른 메모 입력창(쓰고 Enter)과 날짜별 카드, 이미지 표지, 메모별 동기화 상태. 카드를 열면 미리보기가 있는 전체 화면 Markdown 편집기가 열립니다.
 - **방해되지 않는 메모 창** — 크기와 위치를 기억하고, 화면 왼쪽·오른쪽 가장자리에 세로로 길게 붙일 수 있습니다. 붙인 상태에서 메모를 열면 편하게 쓰도록 창이 넓어지고, 보드로 돌아오면 다시 좁아집니다.
@@ -59,7 +60,7 @@
 
 ## 동작 방식
 
-Notes2Hub는 `git2dart`(libgit2)로 백그라운드 isolate에서 GitHub와 통신하므로 `git`을 따로 설치할 필요가 없고, push 중에도 화면이 멈추지 않습니다. 병합은 파일 단위로 이뤄지는데, 메모마다 UUID 파일 이름을 쓰기 때문에 두 PC가 같은 파일을 건드리는 일은 거의 없습니다. GitHub 토큰은 OS 키체인에만 저장됩니다.
+Notes2Hub는 Drive REST API로 파일마다 마지막으로 맞춘 내용과 로컬·원격을 비교해, 바뀐 파일만 주고받습니다. 메모마다 UUID 파일 이름을 쓰기 때문에 두 PC가 같은 파일을 건드리는 일은 거의 없습니다. 권한은 `drive.file` 하나이고, 로그인 정보는 OS 키체인에만 저장됩니다. 동기화 데이터에는 형식 번호와 앱 버전이 들어 있어, 예전 앱이 새 형식의 데이터를 망가뜨리지 않게 막습니다. 예전 GitHub 저장소를 읽고 옮기는 데는 `git2dart`(libgit2)를 씁니다.
 
 ## 개발
 
@@ -68,13 +69,13 @@ flutter pub get
 flutter run -d macos
 ```
 
-브라우저 로그인은 따로 설정하지 않아도 됩니다(GitHub Client ID는 비밀이 아니라 코드에 들어 있습니다). 로컬에서 빌드 값을 바꾸려면 git에 올라가지 않는 `dart_defines.local.json`에 둡니다. `dart_defines.local.example.json`을 이 이름으로 복사해 채우고 아래 래퍼로 실행하면, 파일이 있을 때만 `--dart-define-from-file`이 붙습니다.
+Google 로그인에는 OAuth 클라이언트가 필요합니다 — 만드는 방법은 [docs/GOOGLE_DRIVE_SETUP.md](docs/GOOGLE_DRIVE_SETUP.md)에 있습니다. 값은 git에 올라가지 않는 `dart_defines.local.json`에 둡니다. `dart_defines.local.example.json`을 이 이름으로 복사해 채우고 아래 래퍼로 실행하면, 파일이 있을 때만 `--dart-define-from-file`이 붙습니다. 값이 없는 빌드는 예전 GitHub 동기화만 씁니다.
 
 ```bash
 tool/flutter_local.sh run -d macos
 ```
 
-macOS 빌드는 Apple Silicon 전용입니다(동봉된 libgit2가 arm64이고 macOS 26이 필요합니다). Linux에서는 OpenSSL 3(`libssl3`)과, 저장된 토큰을 위한 비밀 저장소(gnome-keyring 등, `libsecret-1-0`)가 있어야 합니다. 자신의 GitHub OAuth App으로 로그인하려면 *Device Flow*를 켜고 `--dart-define=NOTES2HUB_GITHUB_CLIENT_ID=<client id>`로 넘기세요. 설계와 결정 기록: [docs/PLAN.md](docs/PLAN.md).
+macOS 빌드는 Apple Silicon 전용입니다(동봉된 libgit2가 arm64이고 macOS 26이 필요합니다). Linux에서는 OpenSSL 3(`libssl3`)과, 저장된 토큰을 위한 비밀 저장소(gnome-keyring 등, `libsecret-1-0`)가 있어야 합니다. 설계와 결정 기록: [docs/PLAN.md](docs/PLAN.md).
 
 릴리스: `scripts/bump-version.sh patch` → 병합 → `vX.Y.Z` 태그. 그 태그에서 `gh workflow run release.yml --ref vX.Y.Z -f publish=true`를 실행하면(Daylight Taskbench가 실행) CI가 모든 플랫폼을 빌드해서 올립니다. 규칙: [application-release-templates/conventions](https://github.com/jejezz/application-release-templates/tree/main/conventions).
 

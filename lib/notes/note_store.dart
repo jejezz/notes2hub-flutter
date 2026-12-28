@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import '../sync/data_format.dart';
 import 'note.dart';
 
 /// 디스크 입출력. 메모는 [notesDir]에(나중에 git 저장소 안), 편집 중 초안은
@@ -24,6 +25,8 @@ class NoteStore {
     await for (final e in dir.list()) {
       if (e is! File || !e.path.endsWith('.md')) continue;
       final name = e.uri.pathSegments.last;
+      // 예전 버전 앱을 위한 "Drive로 옮겼음" 안내다 — 이 버전은 이전 화면을 따로 보여준다.
+      if (name == '${MoveMarker.noticeId}.md') continue;
       try {
         notes.add(Note.parse(
           await e.readAsString(),

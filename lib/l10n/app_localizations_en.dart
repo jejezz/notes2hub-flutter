@@ -54,11 +54,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aboutTagline =>
-      'Markdown notes synced through your own GitHub repository';
+      'Markdown notes synced through your own Google Drive';
 
   @override
   String get aboutDescription =>
-      'Keeps your notes as Markdown files and syncs them with your own GitHub repository so you can continue on any PC. No server or subscription needed.';
+      'Notes are plain Markdown files synced to your own Google Drive, so you can continue on any device. No extra server or subscription.';
 
   @override
   String get homeEmptyTitle => 'No notes yet';
@@ -904,4 +904,136 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reminderOpen => 'Open note';
+
+  @override
+  String get syncNotConnectedDrive => 'Connect Google Drive';
+
+  @override
+  String get syncMoved => 'Move to Google Drive';
+
+  @override
+  String get syncMovedDetail =>
+      'Your notes were moved to Google Drive on another device. Click to move this device too.';
+
+  @override
+  String get syncUpdateRequired => 'Update required';
+
+  @override
+  String syncUpdateRequiredDetail(String version) {
+    return 'The synced data uses a newer format written by Notes2Hub $version. Sync is paused to protect your notes. Please update the app.';
+  }
+
+  @override
+  String get settingsDrive => 'Google Drive';
+
+  @override
+  String get settingsDriveLogin => 'Sign in with Google';
+
+  @override
+  String get settingsDriveMigrate => 'Move to Google Drive';
+
+  @override
+  String get settingsDriveMigrateHint =>
+      'Notes currently sync through GitHub. Move to Google Drive to continue on every device just by signing in.';
+
+  @override
+  String settingsDriveSignedIn(String email) {
+    return 'Syncing with the Google Drive of $email';
+  }
+
+  @override
+  String get settingsDriveSignedOut =>
+      'Sign in to sync notes through the Notes2Hub folder in your Google Drive';
+
+  @override
+  String get driveUnavailable =>
+      'This build has no Google sign-in configuration, so Google Drive is unavailable.';
+
+  @override
+  String get driveConnectTitle => 'Connect Google Drive';
+
+  @override
+  String get driveSignInHint =>
+      'Choose your Google account in the browser and approve. This continues automatically.';
+
+  @override
+  String get driveScopeHint =>
+      'Notes2Hub can only see the files it creates, never the rest of your Drive.';
+
+  @override
+  String get driveSignInDonePage =>
+      'Signed in. Close this window and return to Notes2Hub.';
+
+  @override
+  String get driveReopenBrowser => 'Reopen browser';
+
+  @override
+  String get driveMigrateTitle => 'Move to Google Drive';
+
+  @override
+  String get driveMigrateBody =>
+      'All notes and images in your GitHub repository are copied to Google Drive. Nothing on this device or in the GitHub history is deleted.\n\nAfterwards GitHub is no longer used for syncing. On other devices, update the app and sign in with the same Google account.';
+
+  @override
+  String driveMigrateRequiredBody(String device, String account) {
+    return 'Your notes were moved to Google Drive on another device ($device). Syncing through GitHub has stopped.\n\nSign in with the same Google account ($account) to continue. Changes that exist only on this device are merged in.';
+  }
+
+  @override
+  String get driveArchive => 'Make the GitHub repository read-only (archive)';
+
+  @override
+  String get driveArchiveHint =>
+      'Stops devices that have not been updated from uploading to GitHub. You can undo this in the GitHub settings. Turn it off if you use the repository for anything else.';
+
+  @override
+  String get driveMigrateStart => 'Sign in and move';
+
+  @override
+  String get driveLater => 'Later';
+
+  @override
+  String get driveStepGitHub => 'Getting the latest notes from GitHub…';
+
+  @override
+  String get driveStepUpload => 'Syncing with Google Drive…';
+
+  @override
+  String driveStepUploadCount(int done, int total) {
+    return 'Syncing with Google Drive… $done/$total';
+  }
+
+  @override
+  String get driveStepMark => 'Marking the GitHub repository as moved…';
+
+  @override
+  String get driveMigrated => 'Your notes are now on Google Drive';
+
+  @override
+  String driveFailed(String error) {
+    return 'Could not finish: $error\nYour notes are untouched. Try again to continue.';
+  }
+
+  @override
+  String get driveNeedsGitHub =>
+      'The latest notes must be fetched from GitHub first, but the GitHub sign-in has expired.';
+
+  @override
+  String driveWrongAccount(String account) {
+    return 'The notes moved by your other device are not in this Google account. Sign in as $account.';
+  }
+
+  @override
+  String get driveOtherAccount => 'Use another account';
+
+  @override
+  String get driveUseThisAccount => 'Continue with this account';
+
+  @override
+  String driveHandoffPending(String error) {
+    return 'Your notes are on Google Drive, but the GitHub repository is not marked as moved yet, so other devices cannot tell. This is retried automatically. $error';
+  }
+
+  @override
+  String get driveHandoffSkip => 'Skip and disconnect GitHub';
 }

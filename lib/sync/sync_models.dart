@@ -17,6 +17,7 @@ class SyncResult {
     this.error,
     this.authFailed = false,
     this.offline = false,
+    this.updateRequired,
   });
 
   /// 이번에 커밋한 변경 파일 수.
@@ -33,6 +34,9 @@ class SyncResult {
   final String? error;
   final bool authFailed;
   final bool offline;
+
+  /// 원격 데이터가 이 앱보다 새 형식이라 아무것도 하지 않았다. 값은 그 데이터를 쓴 앱 버전.
+  final String? updateRequired;
 
   bool get ok => error == null;
 }
@@ -60,6 +64,18 @@ class NoteVersion {
   final String sha;
   final DateTime time;
   final String message;
+}
+
+/// 예전 GitHub 저장소에서 Drive로 옮길 때 필요한 것. 모두 마지막으로 가져온 상태를 읽는다(네트워크 없음).
+abstract interface class LegacyRepo {
+  /// 원격 브랜치의 최신 커밋. 없으면 null.
+  Future<String?> remoteHead();
+
+  /// 원격 브랜치에 있는 글 파일 하나. 없으면 null.
+  Future<String?> remoteFile(String path);
+
+  /// [sha] 커밋의 메모·첨부 전체: 경로 → 내용의 MD5. 그 커밋을 모르면 null.
+  Future<Map<String, String>?> hashesAt(String sha);
 }
 
 abstract class SyncEngine {

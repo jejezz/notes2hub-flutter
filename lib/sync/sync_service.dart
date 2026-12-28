@@ -1,14 +1,41 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show setEquals;
+import 'package:flutter/foundation.dart' show ValueListenable, setEquals;
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../auth/token_store.dart';
+import '../drive/drive_api.dart';
+import '../drive/drive_sync_engine.dart';
+import '../drive/google_auth.dart';
 import '../github/github_api.dart';
+import '../notes/note.dart';
 import '../notes/notes_controller.dart';
+import 'data_format.dart';
 import 'sync_models.dart';
+
+/// Google Drive 동기화에 필요한 것. Client ID가 없는 빌드에서는 없다.
+class DriveBackend {
+  const DriveBackend({required this.auth, required this.engine});
+
+  final GoogleAuth auth;
+  final DriveSyncEngine engine;
+}
+
+enum MigrationStep { github, upload, mark }
+
+/// 다른 기기가 옮겨 놓은 폴더가 이 Google 계정에 없다 — 다른 계정으로 로그인했을 가능성이 크다.
+class WrongDriveAccountException implements Exception {
+  const WrongDriveAccountException(this.expected);
+
+  /// 옮긴 계정의 가린 주소.
+  final String expected;
+
+  @override
+  String toString() => 'The notes were moved to another Google account ($expected)';
+}
 
 /// 로그인·저장소 연결·동기화 상태를 한곳에서 관리한다 (docs/PLAN.md §5).
 ///
@@ -20,6 +47,7 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
     required this._tokens,
     required this._engine,
     required this._notes,
+    this._drive,
     GitHubApi Function(String token)? apiFactory,
     this.autoSyncDelay = const Duration(seconds: 30),
     this.pullInterval = const Duration(minutes: 5),
@@ -37,6 +65,10 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
   static const _kRepoName = 'repo_full_name';
   static const _kRepoUrl = 'repo_url';
   static const _kAutoSync = 'auto_sync';
+  static const _kDriveEmail = 'drive_email';
+  static const _kDriveActive = 'drive_active';
+  static const _kPrompted = 'drive_prompted';
+  static const _kHandoff = 'gh_handoff';
 
   static String _defaultDeviceLabel() {
     try {
@@ -50,6 +82,7 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
   final TokenStore _tokens;
   final SyncEngine _engine;
   final NotesController _notes;
+  final DriveBackend? _drive;
   final GitHubApi Function(String token) _apiFactory;
   final Duration autoSyncDelay;
   final Duration pullInterval;
@@ -64,6 +97,10 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
   bool _needsReauth = false;
   bool _tokenUnreadable = false;
   bool _remoteAhead = false;
+  MoveMarker? _moved;
+  String? _updateRequired;
+  String? _handoffError;
+  bool _handingOff = false;
   String? _error;
   DateTime? _lastSync;
   int _pending = 0;
@@ -85,8 +122,56 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
   String? get repoUrl => _prefs.getString(_kRepoUrl);
   bool get autoSync => _prefs.getBool(_kAutoSync) ?? false;
 
+  /// GitHub에 로그인했는가.
   bool get loggedIn => _token != null && login != null;
-  bool get connected => loggedIn && repoUrl != null;
+
+  /// 동기화할 수 있는가 (Drive로 옮겼으면 Drive, 아니면 예전 GitHub 저장소).
+  bool get connected => driveActive ? (_drive?.auth.signedIn ?? false) : loggedIn && repoUrl != null;
+
+  /// 이 빌드에서 Google Drive를 쓸 수 있는가.
+  bool get driveAvailable => _drive != null;
+
+  /// 메모를 Google Drive로 동기화하고 있는가.
+  bool get driveActive => _prefs.getBool(_kDriveActive) ?? false;
+  bool get driveSignedIn => _drive?.auth.signedIn ?? false;
+  String? get driveEmail => _prefs.getString(_kDriveEmail);
+
+  /// 아직 예전 GitHub 저장소를 쓰고 있어 옮길 것이 있다.
+  bool get canMigrate => driveAvailable && !driveActive && repoUrl != null;
+
+  /// 다른 기기가 이미 Drive로 옮겼다 — GitHub 동기화는 멈추고 이 기기도 옮겨야 한다.
+  MoveMarker? get moved => driveActive ? null : _moved;
+  bool get migrationRequired => moved != null && repoUrl != null;
+
+  /// 동기화 데이터가 이 앱보다 새 형식이다. 값은 필요한 앱 버전.
+  String? get updateRequired => _updateRequired;
+
+  /// Drive로는 옮겼지만 GitHub에 이전 표시를 아직 남기지 못했다 (오프라인 등). 성공할 때까지 다시 시도한다.
+  bool get handoffPending => _prefs.containsKey(_kHandoff);
+  String? get handoffError => _handoffError;
+
+  /// 옮긴 뒤 GitHub 저장소를 읽기 전용으로 바꿔도 되는가: 메모 말고 다른 것이 든 저장소면 권하지 않는다.
+  Future<bool> repoIsNotesOnly() async {
+    const own = {'.git', 'notes', 'assets', '.notes2hub', 'readme.md', 'license', '.gitignore', '.gitattributes'};
+    try {
+      final dir = _drive!.engine.dir;
+      return await dir.list().every((e) => own.contains(e.path.split(RegExp(r'[\\/]')).last.toLowerCase()));
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Drive와 주고받는 중이면 (끝낸 파일 수, 전체).
+  ValueListenable<(int, int)?> get driveProgress => _drive!.engine.progress;
+
+  /// Drive로 옮기라는 권유를 이미 보여줬는가 (한 번만 띄운다).
+  bool get migrationPrompted => _prefs.getBool(_kPrompted) ?? false;
+  Future<void> setMigrationPrompted() => _prefs.setBool(_kPrompted, true);
+
+  /// 어디로 동기화하는지 (상태 버튼의 도움말).
+  String? get targetLabel => driveActive ? 'Google Drive${driveEmail == null ? '' : ' · $driveEmail'}' : repoFullName;
+
+  SyncEngine get _active => driveActive ? _drive!.engine : _engine;
   bool get syncing => _syncing;
   bool get offline => _offline;
 
@@ -142,10 +227,10 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> _readToken() async {
-    // 로그아웃한 상태면 읽지 않는다 — 예전 자리에 남은 토큰을 되살리지 않는다.
-    if (login == null) return;
     try {
-      _token = await _tokens.read();
+      if (driveEmail != null) await _drive?.auth.load();
+      // 로그아웃한 상태면 읽지 않는다 — 예전 자리에 남은 토큰을 되살리지 않는다.
+      if (login != null) _token = await _tokens.read();
       _tokenUnreadable = false;
       _error = null;
     } catch (e) {
@@ -156,6 +241,8 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> _resumeConnection() async {
+    await _checkMoved();
+    unawaited(_publishHandoff());
     if (!connected) return;
     _pullTimer?.cancel();
     _pullTimer = Timer.periodic(pullInterval, (_) => autoPull());
@@ -218,22 +305,25 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
     await _prefs.setInt(_kUserId, user.id);
     await _prefs.setString(_kName, user.displayName);
     await _prefs.setString(_kLoginAt, DateTime.now().toIso8601String());
-    _needsReauth = false;
+    if (!driveActive) _needsReauth = false;
     _tokenUnreadable = false;
     _error = null;
     notifyListeners();
+    unawaited(_publishHandoff());
   }
 
   /// 로그아웃: 토큰과 연결 정보를 지운다. 로컬 메모 파일은 그대로 둔다.
   Future<void> logout() async {
+    if (driveActive) {
+      // 이미 Drive로 동기화 중이면 남은 GitHub 정보만 지운다.
+      await _forgetGitHub();
+      notifyListeners();
+      return;
+    }
     _autoTimer?.cancel();
     _pullTimer?.cancel();
     _retryTimer?.cancel();
-    await _tokens.delete();
-    _token = null;
-    for (final k in [_kLogin, _kUserId, _kName, _kLoginAt, _kRepoName, _kRepoUrl]) {
-      await _prefs.remove(k);
-    }
+    await _forgetGitHub();
     _error = null;
     _offline = false;
     _needsReauth = false;
@@ -241,6 +331,267 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
     _remoteAhead = false;
     notifyListeners();
   }
+
+  Future<void> _forgetGitHub() async {
+    await _tokens.delete();
+    _token = null;
+    for (final k in [_kLogin, _kUserId, _kName, _kLoginAt, _kRepoName, _kRepoUrl, _kHandoff]) {
+      await _prefs.remove(k);
+    }
+    _moved = null;
+    _handoffError = null;
+  }
+
+  // ---- Google Drive ---------------------------------------------------------
+
+  /// 브라우저로 Google에 로그인한다. 사용자가 그만두면 false.
+  Future<bool> signInGoogle({
+    required Future<void> Function(Uri url) openBrowser,
+    required String donePage,
+    Future<void>? cancelled,
+  }) async {
+    final d = _drive!;
+    if (!await d.auth.signIn(openBrowser: openBrowser, donePage: donePage, cancelled: cancelled)) return false;
+    final DriveUser user;
+    try {
+      user = await d.engine.api.user();
+    } catch (_) {
+      if (!driveActive) await d.auth.signOut();
+      rethrow;
+    }
+    await _prefs.setString(_kDriveEmail, user.email);
+    _needsReauth = false;
+    _tokenUnreadable = false;
+    _error = null;
+    notifyListeners();
+    return true;
+  }
+
+  /// 로그인한 계정의 Drive를 연결하고 첫 동기화까지 한다. 로컬 메모는 그대로 두고 합친다.
+  /// 예전 GitHub 저장소가 연결되어 있으면 [migrateToDrive]를 써야 한다.
+  Future<void> connectDrive() async {
+    if (canMigrate) throw StateError('use migrateToDrive');
+    final r = await _serial(() => _drive!.engine.connect());
+    if (!r.ok) {
+      _applyResult(r, drive: true);
+      notifyListeners();
+      throw SyncException(r.error!, authFailed: r.authFailed, offline: r.offline, updateRequired: r.updateRequired);
+    }
+    await _activateDrive();
+    await sync();
+  }
+
+  Future<void> _activateDrive() async {
+    await _prefs.setBool(_kDriveActive, true);
+    _remoteAhead = false;
+    _offline = false;
+    _needsReauth = false;
+    _updateRequired = null;
+    _error = null;
+    _pullTimer?.cancel();
+    _pullTimer = Timer.periodic(pullInterval, (_) => autoPull());
+    notifyListeners();
+  }
+
+  /// 이 기기에서 Google 로그아웃. 로컬 메모와 Drive의 메모는 그대로 둔다.
+  Future<void> logoutDrive() async {
+    _autoTimer?.cancel();
+    _pullTimer?.cancel();
+    _retryTimer?.cancel();
+    await _drive?.auth.signOut();
+    await _prefs.remove(_kDriveEmail);
+    await _prefs.remove(_kDriveActive);
+    _error = null;
+    _offline = false;
+    _needsReauth = false;
+    _tokenUnreadable = false;
+    _remoteAhead = false;
+    _updateRequired = null;
+    _pending = 0;
+    _unpushed = false;
+    _pendingNotes = const {};
+    notifyListeners();
+  }
+
+  /// GitHub 저장소의 메모를 Google Drive로 옮긴다.
+  ///
+  /// 1. GitHub와 마지막으로 동기화해 다른 기기의 변경까지 모은다.
+  /// 2. Drive에 올린다(이미 다른 기기가 옮겼으면 합친다). 여기까지 끝나야 Drive로 전환한다.
+  /// 3. 이 기기가 처음 옮긴 것이면 GitHub에 이전 표시를 남긴다 — 실패해도 메모는 이미 Drive에 있으므로
+  ///    나중에 다시 시도한다.
+  ///
+  /// 도중에 실패하면 GitHub 연결이 그대로 남고, 다시 부르면 이어서 한다.
+  /// [acceptOtherAccount]는 [WrongDriveAccountException]을 보고도 이 계정으로 계속할 때.
+  Future<void> migrateToDrive({
+    required bool archive,
+    bool acceptOtherAccount = false,
+    void Function(MigrationStep step)? onStep,
+  }) async {
+    final d = _drive!;
+    if (!canMigrate || _syncing) return;
+    _autoTimer?.cancel();
+    _retryTimer?.cancel();
+    _syncing = true;
+    notifyListeners();
+    try {
+      await _serial(() async {
+        onStep?.call(MigrationStep.github);
+        final identity = _identity;
+        SyncResult? git;
+        if (_token != null && identity != null) {
+          git = await _engine.sync(token: _token!, identity: identity, deviceLabel: deviceLabel);
+          await _notes.reload(label: deviceLabel);
+        }
+        await _checkMoved();
+        final marker = _moved;
+        // 이미 옮겨진 저장소는 읽기 전용이거나 토큰이 없을 수 있다 — 그때는 로컬에 있는 것으로 충분하다.
+        if (marker == null && (git == null || !git.ok)) {
+          throw SyncException(
+            git?.error ?? 'GitHub sign-in is required',
+            authFailed: git?.authFailed ?? true,
+            offline: git?.offline ?? false,
+          );
+        }
+        if (marker != null && marker.format > kDataFormat) {
+          throw SyncException('Update required', updateRequired: marker.appVersion);
+        }
+
+        onStep?.call(MigrationStep.upload);
+        final legacy = _engine is LegacyRepo ? _engine as LegacyRepo : null;
+        // 옮긴 계정에 있는 폴더인지 먼저 본다 — connect는 폴더가 없으면 새로 만든다.
+        if (marker != null && !acceptOtherAccount && !await d.engine.canSeeFolder(marker.driveFolder)) {
+          throw WrongDriveAccountException(marker.accountHint);
+        }
+        _throwIfFailed(await d.engine.connect());
+        final base = marker?.baseCommit;
+        if (base != null && await d.engine.rootId() == marker!.driveFolder) {
+          // 옮긴 시점과 비교해야, 그 뒤 Drive에서 고친 메모가 이 기기의 옛 내용과 충돌로 보이지 않는다.
+          final hashes = await legacy?.hashesAt(base);
+          if (hashes != null) await d.engine.seedBase(hashes);
+        }
+        final head = await legacy?.remoteHead();
+        final r = await d.engine.sync(deviceLabel: deviceLabel);
+        if (r.integrated || r.conflictCopies > 0) await _notes.reload(label: deviceLabel);
+        _throwIfFailed(r);
+        _lastConflictCopies = r.conflictCopies;
+        _lastSync = DateTime.now();
+
+        if (marker == null) {
+          await _prefs.setString(
+            _kHandoff,
+            jsonEncode({
+              'repo': repoFullName,
+              'archive': archive,
+              'marker': MoveMarker(
+                format: kDataFormat,
+                appVersion: d.engine.appVersion,
+                movedAt: DateTime.now(),
+                device: deviceLabel,
+                accountHint: MoveMarker.maskEmail(driveEmail ?? ''),
+                driveFolder: (await d.engine.rootId())!,
+                baseCommit: head,
+              ).encode(),
+            }),
+          );
+        }
+        await _activateDrive();
+        if (marker != null) await _forgetGitHub();
+        // 예전 앱을 위한 안내 메모는 이 기기에서 더 필요 없다 (Drive에는 올라가지 않는다).
+        try {
+          await File('${d.engine.dir.path}/${MoveMarker.noticePath}').delete();
+        } on FileSystemException {
+          // 받은 적이 없다.
+        }
+      });
+      onStep?.call(MigrationStep.mark);
+      await _publishHandoff();
+      if (_lastConflictCopies > 0) _emit(SyncEvent.conflictCopies(_lastConflictCopies));
+    } finally {
+      _syncing = false;
+      notifyListeners();
+    }
+    await refreshPending();
+  }
+
+  void _throwIfFailed(SyncResult r) {
+    if (r.ok) return;
+    throw SyncException(r.error!, authFailed: r.authFailed, offline: r.offline, updateRequired: r.updateRequired);
+  }
+
+  Future<void> retryHandoff() => _publishHandoff();
+
+  /// 남겨 둔 이전 표시를 GitHub에 올린다. 끝나면 GitHub 로그인 정보를 지운다.
+  Future<void> _publishHandoff() async {
+    final raw = _prefs.getString(_kHandoff);
+    if (raw == null || _handingOff || !driveActive) return;
+    final token = _token;
+    if (token == null) {
+      _handoffError = 'GitHub sign-in is required';
+      notifyListeners();
+      return;
+    }
+    _handingOff = true;
+    try {
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      final repo = j['repo'] as String;
+      final marker = MoveMarker.decode(j['marker'] as String)!;
+      final api = _apiFactory(token);
+      await api.putFile(repo, MoveMarker.noticePath, _oldAppNotice(marker).serialize(), message: 'notes2hub: moved to Google Drive (notice)');
+      await api.putFile(repo, MoveMarker.path, marker.encode(), message: 'notes2hub: moved to Google Drive');
+      if (j['archive'] == true) {
+        try {
+          await api.archive(repo);
+        } on GitHubApiException catch (e) {
+          // 권한이 없으면(남의 저장소 등) 되풀이해도 소용없다. 이전 표시는 남겼으므로 알리고 끝낸다.
+          final code = e.statusCode ?? 0;
+          if (code < 400 || code >= 500 || code == 429) rethrow;
+          _emit(SyncEvent.failed('GitHub archive: ${e.message}'));
+        }
+      }
+      if (!_disposed) await _forgetGitHub();
+    } catch (e) {
+      _handoffError = '$e';
+    } finally {
+      _handingOff = false;
+      notifyListeners();
+    }
+  }
+
+  /// 예전 버전 앱은 이전 표시를 모르므로 메모로 알린다: 북마크라 보드 맨 위에 보이고, 알람 시각이 이미 지나
+  /// 받는 즉시 대화상자로 뜬다(v0.4 이후). 그 기기의 언어를 알 수 없어 두 언어로 쓴다.
+  static Note _oldAppNotice(MoveMarker m) => Note(
+    id: MoveMarker.noticeId,
+    created: m.movedAt,
+    updated: m.movedAt,
+    bookmarked: true,
+    remindAt: m.movedAt,
+    body: '메모가 Google Drive로 옮겨졌습니다 — 앱을 업데이트하세요\n\n'
+        '이 저장소(GitHub)로는 더 이상 동기화하지 않습니다. Notes2Hub를 최신 버전으로 업데이트하고 '
+        'Google 계정(${m.accountHint})으로 로그인하면 이 기기의 메모도 이어서 옮겨집니다. '
+        '그때까지 이 기기에서 저장한 메모는 지워지지 않고 함께 옮겨집니다.\n\n'
+        '**Your notes have moved to Google Drive — please update the app.**\n\n'
+        'This GitHub repository is no longer synced. Update Notes2Hub to the latest version and sign in with your '
+        'Google account (${m.accountHint}). Notes saved on this device in the meantime are kept and moved too.\n\n'
+        'https://github.com/jejezz/notes2hub-flutter/releases/latest\n',
+  );
+
+  /// 마지막으로 가져온 GitHub 상태에 이전 표시가 있는지 본다.
+  Future<void> _checkMoved() async {
+    final e = _engine;
+    if (driveActive || repoUrl == null || e is! LegacyRepo) return;
+    try {
+      final m = MoveMarker.decode(await (e as LegacyRepo).remoteFile(MoveMarker.path));
+      if (m == null || _moved != null) return;
+      _moved = m;
+      _autoTimer?.cancel();
+      _retryTimer?.cancel();
+      notifyListeners();
+    } catch (_) {
+      // 저장소를 못 읽으면 표시가 없는 것으로 본다. 다음 동기화 뒤에 다시 확인한다.
+    }
+  }
+
+  // ---- GitHub (예전 저장소) ---------------------------------------------------
 
   Future<List<GitHubRepo>> listRepos() => _apiFactory(_token!).repos();
 
@@ -269,6 +620,7 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> connectRepo(GitHubRepo repo) async {
     final r = await _engine.connect(remoteUrl: repo.cloneUrl, token: _token!);
     if (!r.ok) throw SyncException(r.error!, authFailed: r.authFailed, offline: r.offline);
+    _moved = null;
     await _prefs.setString(_kRepoName, repo.fullName);
     await _prefs.setString(_kRepoUrl, repo.cloneUrl);
     // 다음에 다른 PC에서 로그인하면 이 저장소를 바로 제안하도록 표식을 붙인다. 실패해도 연결은 유효하다.
@@ -280,6 +632,8 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
     _pullTimer?.cancel();
     _pullTimer = Timer.periodic(pullInterval, (_) => autoPull());
     await _notes.reload(label: deviceLabel);
+    // 이미 Drive로 옮긴 저장소면 여기에 올리지 않고 바로 옮기라고 안내한다.
+    await _checkMoved();
     notifyListeners();
     await sync();
   }
@@ -290,6 +644,7 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
     _retryTimer?.cancel();
     await _prefs.remove(_kRepoName);
     await _prefs.remove(_kRepoUrl);
+    _moved = null;
     _remoteAhead = false;
     _pending = 0;
     _unpushed = false;
@@ -331,7 +686,7 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> refreshPending() async {
     if (!connected) return;
     try {
-      final st = await _serial(_engine.status);
+      final st = await _serial(_active.status);
       if (st.changed != _pending || st.unpushed != _unpushed || !setEquals(st.pendingNotes, _pendingNotes)) {
         _pending = st.changed;
         _unpushed = st.unpushed;
@@ -344,22 +699,48 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// 메모의 과거 버전들 (동기화로 커밋된 시점들). 다른 git 작업과 겹치지 않게 차례로 실행한다.
-  Future<List<NoteVersion>> history(String noteId) => _serial(() => _engine.history(noteId));
+  /// Drive로 옮긴 뒤에는 이 기기에 남아 있는 예전 git 기록도 이어서 보여준다.
+  Future<List<NoteVersion>> history(String noteId) => _serial(() async {
+    if (!driveActive || _drive == null) return _engine.history(noteId);
+    final now = [
+      for (final v in await _drive.engine.history(noteId))
+        NoteVersion(sha: '$_driveVersion${v.sha}', time: v.time, message: v.message),
+    ];
+    try {
+      return [...now, ...await _engine.history(noteId)];
+    } catch (_) {
+      return now;
+    }
+  });
 
-  Future<String?> versionContent(String sha, String noteId) => _serial(() => _engine.versionContent(sha, noteId));
+  Future<String?> versionContent(String sha, String noteId) => _serial(
+    () => sha.startsWith(_driveVersion)
+        ? _drive!.engine.versionContent(sha.substring(_driveVersion.length), noteId)
+        : _engine.versionContent(sha, noteId),
+  );
+
+  static const _driveVersion = 'drive:';
 
   /// 커밋 → 가져오기(병합) → 푸시. 이미 진행 중이면 무시한다.
   Future<void> sync() async {
     final identity = _identity;
-    if (!connected || _syncing || identity == null) return;
+    if (!connected || _syncing || migrationRequired) return;
+    if (identity == null && !driveActive) return;
     _autoTimer?.cancel();
     _retryTimer?.cancel();
     _syncing = true;
     _lastConflictCopies = 0;
     notifyListeners();
     try {
-      final r = await _serial(() => _engine.sync(token: _token!, identity: identity, deviceLabel: deviceLabel));
-      _applyResult(r);
+      final drive = driveActive;
+      final r = await _serial(
+        () => drive
+            ? _drive!.engine.sync(deviceLabel: deviceLabel)
+            : _engine.sync(token: _token!, identity: identity!, deviceLabel: deviceLabel),
+      );
+      _applyResult(r, drive: drive);
+      // 이전된 저장소는 읽기 전용이라 push가 거절된다 — 오류 대신 옮기라고 안내한다.
+      if (!drive) await _checkMoved();
       if (r.ok) {
         _lastSync = DateTime.now();
         _remoteAhead = false;
@@ -367,11 +748,12 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
         _retryStep = 0;
       }
       if (r.integrated || r.conflictCopies > 0) await _notes.reload(label: deviceLabel);
-      if (!r.ok && !r.offline) _emit(SyncEvent.failed(r.error!));
+      if (!r.ok && !r.offline && !migrationRequired && r.updateRequired == null) _emit(SyncEvent.failed(r.error!));
       if (r.ok && r.conflictCopies > 0) _emit(SyncEvent.conflictCopies(r.conflictCopies));
       _syncing = false;
       await refreshPending();
       _planFollowUp(r);
+      if (drive && r.ok) unawaited(_publishHandoff());
     } finally {
       _syncing = false;
       notifyListeners();
@@ -381,9 +763,9 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
   /// 자동 모드의 뒷정리: 실패하면 간격을 늘려 가며 다시 시도하고(오프라인 → 복귀 시 자동으로 올라감),
   /// 동기화하는 사이에 또 저장했다면 한 번 더 예약한다. 로그인이 거절된 경우는 사용자가 해결해야 한다.
   void _planFollowUp(SyncResult r) {
-    if (!autoSync || _disposed) return;
+    if (!autoSync || _disposed || migrationRequired) return;
     if (!r.ok) {
-      if (r.authFailed) return;
+      if (r.authFailed || r.updateRequired != null) return;
       final delay = retryDelays[_retryStep.clamp(0, retryDelays.length - 1)];
       _retryStep++;
       _retryTimer?.cancel();
@@ -395,27 +777,35 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
 
   /// 앱 시작·창 복귀·주기: 저장된 변경이 없을 때만 원격 변경을 가져온다.
   Future<void> autoPull() async {
-    if (!connected || _syncing) return;
-    final r = await _serial(() => _engine.pull(token: _token!));
-    _applyResult(r);
+    if (!connected || _syncing || migrationRequired) return;
+    final drive = driveActive;
+    final r = await _serial(() => drive ? _drive!.engine.pull() : _engine.pull(token: _token!));
+    _applyResult(r, drive: drive);
+    if (!drive) await _checkMoved();
     if (r.ok) {
       _remoteAhead = r.needsSync;
       if (r.integrated) await _notes.reload(label: deviceLabel);
     }
     notifyListeners();
     // 네트워크가 되는 것을 확인했으니, 못 올린 변경이 남아 있으면 자동 모드에서 바로 올린다.
-    if (r.ok && autoSync && !_syncing) {
+    if (r.ok && autoSync && !_syncing && !migrationRequired) {
       await refreshPending();
       if (hasPendingWork) unawaited(sync());
     }
   }
 
-  void _applyResult(SyncResult r) {
+  void _applyResult(SyncResult r, {bool drive = false}) {
+    _updateRequired = r.updateRequired;
     _offline = r.offline;
     // 다시 로그인하라는 안내는 [_diagnoseAuth]가 토큰을 확인한 뒤에만 띄운다.
     if (!r.authFailed) _needsReauth = false;
     _error = r.ok ? null : r.error;
-    if (r.authFailed) unawaited(_diagnoseAuth());
+    if (!r.authFailed) return;
+    if (drive) {
+      _needsReauth = true; // 갱신 토큰을 Google이 거절했다
+    } else {
+      unawaited(_diagnoseAuth());
+    }
   }
 
   bool _diagnosing = false;
@@ -467,11 +857,12 @@ class SyncEvent {
 }
 
 class SyncException implements Exception {
-  const SyncException(this.message, {this.authFailed = false, this.offline = false});
+  const SyncException(this.message, {this.authFailed = false, this.offline = false, this.updateRequired});
 
   final String message;
   final bool authFailed;
   final bool offline;
+  final String? updateRequired;
 
   @override
   String toString() => message;

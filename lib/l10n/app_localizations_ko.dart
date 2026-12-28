@@ -53,11 +53,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get languageSystemShort => '시스템';
 
   @override
-  String get aboutTagline => '내 GitHub 저장소로 동기화하는 Markdown 메모 앱';
+  String get aboutTagline => '내 Google Drive로 동기화하는 Markdown 메모 앱';
 
   @override
   String get aboutDescription =>
-      '메모를 Markdown 파일로 저장하고, 내 GitHub 저장소에 동기화해 여러 PC에서 이어서 씁니다. 별도 서버나 구독이 필요 없습니다.';
+      '메모를 Markdown 파일로 저장하고, 내 Google Drive에 동기화해 여러 기기에서 이어서 씁니다. 별도 서버나 구독이 필요 없습니다.';
 
   @override
   String get homeEmptyTitle => '아직 메모가 없습니다';
@@ -222,7 +222,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsPaletteHighContrast => '고대비';
 
   @override
-  String get settingsAccount => 'GitHub 계정';
+  String get settingsAccount => 'GitHub 계정 (예전 방식)';
 
   @override
   String settingsSignedInAs(String login) {
@@ -885,4 +885,134 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get reminderOpen => '메모 열기';
+
+  @override
+  String get syncNotConnectedDrive => 'Google Drive 연결';
+
+  @override
+  String get syncMoved => 'Google Drive로 옮겨야 함';
+
+  @override
+  String get syncMovedDetail =>
+      '다른 기기에서 메모를 Google Drive로 옮겼습니다. 눌러서 이 기기도 옮기세요.';
+
+  @override
+  String get syncUpdateRequired => '앱 업데이트 필요';
+
+  @override
+  String syncUpdateRequiredDetail(String version) {
+    return '동기화 데이터가 Notes2Hub $version에서 만든 새 형식입니다. 메모를 보호하려고 동기화를 멈췄습니다. 앱을 업데이트하세요.';
+  }
+
+  @override
+  String get settingsDrive => 'Google Drive';
+
+  @override
+  String get settingsDriveLogin => 'Google 계정으로 로그인';
+
+  @override
+  String get settingsDriveMigrate => 'Google Drive로 옮기기';
+
+  @override
+  String get settingsDriveMigrateHint =>
+      '지금은 GitHub 저장소로 동기화합니다. Google Drive로 옮기면 로그인만으로 모든 기기에서 이어서 쓸 수 있습니다.';
+
+  @override
+  String settingsDriveSignedIn(String email) {
+    return '$email 계정의 Google Drive로 동기화합니다';
+  }
+
+  @override
+  String get settingsDriveSignedOut =>
+      '로그인하면 Google Drive의 Notes2Hub 폴더로 메모를 동기화합니다';
+
+  @override
+  String get driveUnavailable =>
+      '이 빌드에는 Google 로그인 설정이 없어 Google Drive를 쓸 수 없습니다.';
+
+  @override
+  String get driveConnectTitle => 'Google Drive 연결';
+
+  @override
+  String get driveSignInHint => '브라우저에서 Google 계정을 고르고 승인하세요. 끝나면 자동으로 이어집니다.';
+
+  @override
+  String get driveScopeHint =>
+      'Notes2Hub는 자기가 만든 파일만 볼 수 있고, Drive의 다른 파일은 볼 수 없습니다.';
+
+  @override
+  String get driveSignInDonePage => '로그인했습니다. 이 창을 닫고 Notes2Hub로 돌아가세요.';
+
+  @override
+  String get driveReopenBrowser => '브라우저 다시 열기';
+
+  @override
+  String get driveMigrateTitle => 'Google Drive로 옮기기';
+
+  @override
+  String get driveMigrateBody =>
+      'GitHub 저장소의 메모와 이미지를 모두 Google Drive로 옮깁니다. 이 기기의 메모와 GitHub의 기록은 지워지지 않습니다.\n\n옮긴 뒤에는 GitHub로 동기화하지 않습니다. 다른 기기에서는 앱을 업데이트하고 같은 Google 계정으로 로그인하면 됩니다.';
+
+  @override
+  String driveMigrateRequiredBody(String device, String account) {
+    return '다른 기기($device)에서 메모를 Google Drive로 옮겼습니다. GitHub 동기화는 멈췄습니다.\n\n같은 Google 계정($account)으로 로그인하면 이 기기에만 있던 변경까지 합쳐서 이어서 쓸 수 있습니다.';
+  }
+
+  @override
+  String get driveArchive => 'GitHub 저장소를 읽기 전용(보관)으로 바꾸기';
+
+  @override
+  String get driveArchiveHint =>
+      '업데이트하지 않은 기기가 GitHub에 계속 올리지 못하게 막습니다. GitHub 설정에서 언제든 되돌릴 수 있습니다. 저장소를 다른 용도로도 쓴다면 끄세요.';
+
+  @override
+  String get driveMigrateStart => '로그인하고 옮기기';
+
+  @override
+  String get driveLater => '나중에';
+
+  @override
+  String get driveStepGitHub => 'GitHub에서 최신 메모를 가져오는 중…';
+
+  @override
+  String get driveStepUpload => 'Google Drive와 맞추는 중…';
+
+  @override
+  String driveStepUploadCount(int done, int total) {
+    return 'Google Drive와 맞추는 중… $done/$total';
+  }
+
+  @override
+  String get driveStepMark => 'GitHub에 이전 표시를 남기는 중…';
+
+  @override
+  String get driveMigrated => '메모를 Google Drive로 옮겼습니다';
+
+  @override
+  String driveFailed(String error) {
+    return '완료하지 못했습니다: $error\n메모는 그대로 있습니다. 다시 시도하면 이어서 합니다.';
+  }
+
+  @override
+  String get driveNeedsGitHub =>
+      '옮기기 전에 GitHub의 최신 메모를 받아야 하는데 GitHub 로그인이 만료됐습니다.';
+
+  @override
+  String driveWrongAccount(String account) {
+    return '다른 기기가 옮긴 메모가 이 Google 계정에 없습니다. $account 계정으로 로그인하세요.';
+  }
+
+  @override
+  String get driveOtherAccount => '다른 계정으로 로그인';
+
+  @override
+  String get driveUseThisAccount => '이 계정으로 계속';
+
+  @override
+  String driveHandoffPending(String error) {
+    return '메모는 Google Drive로 옮겼지만 GitHub에 이전 표시를 아직 남기지 못해 다른 기기가 알 수 없습니다. 자동으로 다시 시도합니다. $error';
+  }
+
+  @override
+  String get driveHandoffSkip => '표시하지 않고 GitHub 연결 해제';
 }

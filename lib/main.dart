@@ -10,6 +10,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:git2dart/git2dart.dart' show PlatformSpecific;
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -19,6 +20,10 @@ import 'about/extra_licenses.dart';
 import 'app_identity.dart';
 import 'l10n/app_localizations.dart';
 import 'auth/token_store.dart';
+import 'drive/drive_api.dart';
+import 'drive/drive_sync_engine.dart';
+import 'drive/google_auth.dart';
+import 'drive/google_config.dart';
 import 'images/asset_store.dart';
 import 'notes/app_paths.dart';
 import 'notes/note_store.dart';
@@ -117,6 +122,7 @@ Future<void> _main() async {
     tokens: SecureTokenStore(),
     engine: engine,
     notes: notes,
+    drive: await _driveBackend(base),
     deviceLabel: await readDeviceLabel(),
   );
   QuickCaptureHotkey? quickCapture;
@@ -136,6 +142,25 @@ Future<void> _main() async {
     final show = showWindow;
     WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(show()));
   }
+}
+
+/// Google OAuth 값이 들어 있는 빌드에서만 있다 (docs/GOOGLE_DRIVE_SETUP.md).
+Future<DriveBackend?> _driveBackend(Directory base) async {
+  if (kGoogleClientId.isEmpty) return null;
+  final auth = GoogleAuth(
+    clientId: kGoogleClientId,
+    clientSecret: kGoogleClientSecret,
+    tokens: SecureTokenStore(key: 'google_refresh_token'),
+  );
+  return DriveBackend(
+    auth: auth,
+    engine: DriveSyncEngine(
+      dir: Directory('${base.path}/data'),
+      stateFile: File('${base.path}/drive_state.json'),
+      api: DriveApi(auth.accessToken, onUnauthorized: auth.invalidateAccess),
+      appVersion: (await PackageInfo.fromPlatform()).version,
+    ),
+  );
 }
 
 /// 다음 프레임이 그려질 때까지 기다린다.

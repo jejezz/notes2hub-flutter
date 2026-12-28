@@ -30,8 +30,8 @@
   "languageMenuTooltip": "언어",
   "languageSystem": "시스템 설정 따르기 / System",
   "languageSystemShort": "시스템",
-  "aboutTagline": "내 GitHub 저장소로 동기화하는 Markdown 메모 앱",
-  "aboutDescription": "메모를 Markdown 파일로 저장하고, 내 GitHub 저장소에 동기화해 여러 PC에서 이어서 씁니다. 별도 서버나 구독이 필요 없습니다.",
+  "aboutTagline": "내 Google Drive로 동기화하는 Markdown 메모 앱",
+  "aboutDescription": "메모를 Markdown 파일로 저장하고, 내 Google Drive에 동기화해 여러 기기에서 이어서 씁니다. 별도 서버나 구독이 필요 없습니다.",
   "homeEmptyTitle": "아직 메모가 없습니다",
   "homeEmptyAction": "새 메모",
   "notesSearchHint": "메모 검색",
@@ -143,7 +143,7 @@
   "settingsPaletteRose": "장미",
   "settingsPaletteSlate": "슬레이트",
   "settingsPaletteHighContrast": "고대비",
-  "settingsAccount": "GitHub 계정",
+  "settingsAccount": "GitHub 계정 (예전 방식)",
   "settingsSignedInAs": "{login} 님으로 로그인됨",
   "@settingsSignedInAs": {
     "placeholders": {
@@ -587,5 +587,96 @@
   "reminderPast": "지난 시각에는 알람을 맞출 수 없어요",
   "reminderDone": "확인",
   "reminderSnooze": "10분 뒤",
-  "reminderOpen": "메모 열기"
+  "reminderOpen": "메모 열기",
+  "syncNotConnectedDrive": "Google Drive 연결",
+  "syncMoved": "Google Drive로 옮겨야 함",
+  "syncMovedDetail": "다른 기기에서 메모를 Google Drive로 옮겼습니다. 눌러서 이 기기도 옮기세요.",
+  "syncUpdateRequired": "앱 업데이트 필요",
+  "syncUpdateRequiredDetail": "동기화 데이터가 Notes2Hub {version}에서 만든 새 형식입니다. 메모를 보호하려고 동기화를 멈췄습니다. 앱을 업데이트하세요.",
+  "@syncUpdateRequiredDetail": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsDrive": "Google Drive",
+  "settingsDriveLogin": "Google 계정으로 로그인",
+  "settingsDriveMigrate": "Google Drive로 옮기기",
+  "settingsDriveMigrateHint": "지금은 GitHub 저장소로 동기화합니다. Google Drive로 옮기면 로그인만으로 모든 기기에서 이어서 쓸 수 있습니다.",
+  "settingsDriveSignedIn": "{email} 계정의 Google Drive로 동기화합니다",
+  "@settingsDriveSignedIn": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsDriveSignedOut": "로그인하면 Google Drive의 Notes2Hub 폴더로 메모를 동기화합니다",
+  "driveUnavailable": "이 빌드에는 Google 로그인 설정이 없어 Google Drive를 쓸 수 없습니다.",
+  "driveConnectTitle": "Google Drive 연결",
+  "driveSignInHint": "브라우저에서 Google 계정을 고르고 승인하세요. 끝나면 자동으로 이어집니다.",
+  "driveScopeHint": "Notes2Hub는 자기가 만든 파일만 볼 수 있고, Drive의 다른 파일은 볼 수 없습니다.",
+  "driveSignInDonePage": "로그인했습니다. 이 창을 닫고 Notes2Hub로 돌아가세요.",
+  "driveReopenBrowser": "브라우저 다시 열기",
+  "driveMigrateTitle": "Google Drive로 옮기기",
+  "driveMigrateBody": "GitHub 저장소의 메모와 이미지를 모두 Google Drive로 옮깁니다. 이 기기의 메모와 GitHub의 기록은 지워지지 않습니다.\n\n옮긴 뒤에는 GitHub로 동기화하지 않습니다. 다른 기기에서는 앱을 업데이트하고 같은 Google 계정으로 로그인하면 됩니다.",
+  "driveMigrateRequiredBody": "다른 기기({device})에서 메모를 Google Drive로 옮겼습니다. GitHub 동기화는 멈췄습니다.\n\n같은 Google 계정({account})으로 로그인하면 이 기기에만 있던 변경까지 합쳐서 이어서 쓸 수 있습니다.",
+  "@driveMigrateRequiredBody": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      },
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "driveArchive": "GitHub 저장소를 읽기 전용(보관)으로 바꾸기",
+  "driveArchiveHint": "업데이트하지 않은 기기가 GitHub에 계속 올리지 못하게 막습니다. GitHub 설정에서 언제든 되돌릴 수 있습니다. 저장소를 다른 용도로도 쓴다면 끄세요.",
+  "driveMigrateStart": "로그인하고 옮기기",
+  "driveLater": "나중에",
+  "driveStepGitHub": "GitHub에서 최신 메모를 가져오는 중…",
+  "driveStepUpload": "Google Drive와 맞추는 중…",
+  "driveStepUploadCount": "Google Drive와 맞추는 중… {done}/{total}",
+  "@driveStepUploadCount": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "driveStepMark": "GitHub에 이전 표시를 남기는 중…",
+  "driveMigrated": "메모를 Google Drive로 옮겼습니다",
+  "driveFailed": "완료하지 못했습니다: {error}\n메모는 그대로 있습니다. 다시 시도하면 이어서 합니다.",
+  "@driveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "driveNeedsGitHub": "옮기기 전에 GitHub의 최신 메모를 받아야 하는데 GitHub 로그인이 만료됐습니다.",
+  "driveWrongAccount": "다른 기기가 옮긴 메모가 이 Google 계정에 없습니다. {account} 계정으로 로그인하세요.",
+  "@driveWrongAccount": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "driveOtherAccount": "다른 계정으로 로그인",
+  "driveUseThisAccount": "이 계정으로 계속",
+  "driveHandoffPending": "메모는 Google Drive로 옮겼지만 GitHub에 이전 표시를 아직 남기지 못해 다른 기기가 알 수 없습니다. 자동으로 다시 시도합니다. {error}",
+  "@driveHandoffPending": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "driveHandoffSkip": "표시하지 않고 GitHub 연결 해제"
 }

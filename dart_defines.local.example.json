@@ -1,3 +1,4 @@
 {
-  "NOTES2HUB_GITHUB_CLIENT_ID": "여기에 GitHub OAuth App의 Client ID"
+  "NOTES2HUB_GOOGLE_CLIENT_ID": "여기에 Google OAuth 클라이언트(데스크톱 앱)의 Client ID",
+  "NOTES2HUB_GOOGLE_CLIENT_SECRET": "여기에 같은 클라이언트의 Client Secret"
 }

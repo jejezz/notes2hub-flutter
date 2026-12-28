@@ -4,12 +4,19 @@ Conventions: conventions-v1 (jejezz/application-release-templates).
 
 - 아이콘은 밝은 파랑 문서 + "Memo" 글씨 + 오른쪽 아래 고양이 발자국 도장이다(2026-12-18, 규약 icons.md의 "도장 방식"). `python3 tool/icon/make_notes2hub_icon.py`가 만든다. 판은 크림색 단색, Windows·Linux는 판 없이 모양만. 도장은 모든 앱이 같은 크기(마스터 1024px에서 388px)다. 손으로 고치지 않는다. `generate_icons.py`는 공통 파일 사본이라 건드리지 않는다. 고양이 원본·`cat.json`은 쓰지 않는다.
 
-GitHub 저장소를 백엔드로 쓰는 Markdown 메모 앱. 서버/구독 없이 무료로 동작하고, 한 PC에서 쓰다가 다른 PC로 옮겨도 이어서 쓸 수 있다. 설계 전체는 [docs/PLAN.md](docs/PLAN.md).
+Google Drive로 동기화하는 Markdown 메모 앱(v0.6까지는 GitHub 저장소). 서버/구독 없이 무료로 동작하고, 한 PC에서 쓰다가 다른 PC로 옮겨도 이어서 쓸 수 있다. 설계 전체는 [docs/PLAN.md](docs/PLAN.md).
+
+## 동기화: Google Drive (2026-12-28 전환, docs/PLAN.md §12)
+- `lib/drive/`: `google_auth.dart`(브라우저 + loopback + PKCE, 범위는 `drive.file` 하나 — 넓히면 Google 심사 대상), `drive_api.dart`(REST), `drive_sync_engine.dart`(`SyncEngine` 구현, 파일 단위 3-way MD5 비교, 기준 상태는 `<앱 데이터>/drive_state.json`).
+- **원격에 없다고 로컬 메모를 지우지 않는다**: 폴더 id가 바뀌면 기준을 버리고, 파일은 직접 조회해 휴지통인지 확인한 뒤에만 지운다.
+- **형식 번호 `kDataFormat`**(`lib/sync/data_format.dart`)은 예전 앱이 읽거나 쓰면 데이터가 망가지는 변경을 할 때만 올린다. 원격이 더 높으면 앱은 읽기·쓰기를 모두 멈추고 업데이트를 요구한다. frontmatter의 모르는 항목은 `Note.extra`가 보존한다.
+- **GitHub는 옮기기 전용**: `SyncService.migrateToDrive`. 옮기면 저장소에 `.notes2hub/moved.json`(새 앱용)과 `notes/notes2hub-moved.md`(예전 앱용 안내, 알람으로 뜬다)를 남기고, 선택하면 저장소를 보관(읽기 전용)한다. 새 앱은 표시를 보면 GitHub 동기화를 멈춘다.
+- Google Client ID·Secret은 커밋하지 않는다: 배포는 저장소 시크릿, 로컬은 `dart_defines.local.json`. 만드는 법은 [docs/GOOGLE_DRIVE_SETUP.md](docs/GOOGLE_DRIVE_SETUP.md). 값이 없는 빌드는 예전 GitHub 동기화만 된다.
 
 ## 핵심 규칙 (docs/PLAN.md 요약)
-- **저장** = 로컬 파일 기록만(git 없음). **동기화** = commit + pull(merge) + push. 수동이 기본, 옵션으로 저장 후 30초 자동.
+- **저장** = 로컬 파일 기록만(git 없음). **동기화** = Drive와 주고받기(예전 GitHub 저장소는 commit + pull(merge) + push). 수동이 기본, 옵션으로 저장 후 30초 자동.
 - 메모 1개 = 파일 1개(`notes/<uuid>.md`). 충돌 시 원격을 본 파일로, 로컬은 "충돌 사본"으로 보존 — 사용자에게 묻지 않는다.
-- **삭제 = 휴지통**: 파일을 지우지 않고 frontmatter `deleted:`만 붙인다(동기화로 따라감, 30일 뒤 앱 시작 때 완전 삭제). **버전 기록** = 그 메모 파일이 바뀐 git 커밋 목록(`SyncEngine.history`/`versionContent`), 동기화한 시점만 남는다.
+- **삭제 = 휴지통**: 파일을 지우지 않고 frontmatter `deleted:`만 붙인다(동기화로 따라감, 30일 뒤 앱 시작 때 완전 삭제). **버전 기록** = Drive 파일의 버전 + 이 기기에 남은 예전 git 커밋(`SyncService.history`/`versionContent`), 동기화한 시점만 남는다.
 - **알람** = frontmatter `remind:`(UTC). 앱이 켜져 있을 때 `ReminderService`가 15초마다 확인해 시각이 지난 메모를 대화상자로 띄운다(확인=알람 삭제, 10분 뒤=미루기). 꺼져 있던 사이 지난 알람은 켤 때 나온다. Android·iOS·macOS는 `ReminderScheduler`(flutter_local_notifications)가 앞으로 올 알람을 OS에 예약해 앱이 꺼져 있어도 울린다(UTC 절대 시각, 알림 권한은 알람이 처음 생길 때 요청). Windows·Linux는 플러그인에 예약 알림이 없어 앱 안 알람만.
 - 전부 공유(선택적 공유 없음). 에디터는 Markdown 편집 + 미리보기.
 - 창: 크기·위치 기억, 화면 좌/우 가장자리 **도킹**(세로로 길게), 도킹된 상태에서 메모를 열면 폭을 **자동 확장**했다가 보드로 돌아오면 복원 (`lib/window/window_layout.dart`, 좁은 창 레이아웃 포함).

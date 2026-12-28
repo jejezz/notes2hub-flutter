@@ -10,6 +10,7 @@ import '../sync/sync_service.dart';
 import '../theme/app_theme.dart';
 import '../window/quick_capture.dart';
 import '../window/window_layout.dart';
+import 'drive_dialog.dart';
 import 'login_dialog.dart';
 import 'repo_dialog.dart';
 
@@ -58,7 +59,10 @@ class _SettingsScreen extends StatelessWidget {
               const SizedBox(height: AppSpacing.xs),
               const LanguageSegmentedButton(),
               const SizedBox(height: AppSpacing.xl),
-              _Section(
+              if (sync.driveAvailable || sync.driveActive) ..._drive(context, l10n, theme),
+              // GitHub는 예전 저장소를 아직 쓰는 동안(또는 Drive를 쓸 수 없는 빌드에서)만 보인다.
+              if (!sync.driveActive && (!sync.driveAvailable || sync.loggedIn || sync.repoUrl != null)) ...[
+                _Section(
                   l10n.settingsAccount,
                   action: sync.loggedIn
                       ? OutlinedButton(onPressed: sync.logout, child: Text(l10n.settingsLogout))
@@ -91,6 +95,7 @@ class _SettingsScreen extends StatelessWidget {
                 ),
                 Text(sync.repoFullName ?? l10n.settingsNoRepo, style: theme.textTheme.bodyMedium),
                 const SizedBox(height: AppSpacing.xl),
+              ],
                 _Section(l10n.settingsSyncMode),
                 SegmentedButton<bool>(
                   showSelectedIcon: false,
@@ -157,6 +162,50 @@ class _SettingsScreen extends StatelessWidget {
           ),
         ),
       );
+  }
+
+  List<Widget> _drive(BuildContext context, AppLocalizations l10n, ThemeData theme) {
+    final active = sync.driveActive && sync.driveSignedIn && !sync.needsReauth;
+    return [
+      _Section(
+        l10n.settingsDrive,
+        action: !sync.driveAvailable
+            ? null
+            : active
+                ? OutlinedButton(onPressed: sync.syncing ? null : sync.logoutDrive, child: Text(l10n.settingsLogout))
+                : FilledButton(
+                    onPressed: () =>
+                        sync.canMigrate ? showDriveMigrationDialog(context, sync) : showDriveConnectDialog(context, sync),
+                    child: Text(sync.canMigrate ? l10n.settingsDriveMigrate : l10n.settingsDriveLogin),
+                  ),
+      ),
+      Text(
+        !sync.driveAvailable
+            ? l10n.driveUnavailable
+            : active
+                ? l10n.settingsDriveSignedIn(sync.driveEmail ?? '')
+                : sync.canMigrate
+                    ? l10n.settingsDriveMigrateHint
+                    : sync.tokenUnreadable
+                        ? l10n.settingsTokenUnreadable
+                        : l10n.settingsDriveSignedOut,
+        style: theme.textTheme.bodyMedium,
+      ),
+      if (sync.driveActive && sync.handoffPending) ...[
+        const SizedBox(height: AppSpacing.sm),
+        Text(l10n.driveHandoffPending(sync.handoffError ?? ''), style: theme.textTheme.bodySmall),
+        const SizedBox(height: AppSpacing.xs),
+        Wrap(
+          spacing: AppSpacing.sm,
+          children: [
+            OutlinedButton(onPressed: sync.retryHandoff, child: Text(l10n.loginRetry)),
+            OutlinedButton(onPressed: () => showLoginDialog(context, sync), child: Text(l10n.settingsLoginBrowser)),
+            TextButton(onPressed: sync.logout, child: Text(l10n.driveHandoffSkip)),
+          ],
+        ),
+      ],
+      const SizedBox(height: AppSpacing.xl),
+    ];
   }
 }
 
