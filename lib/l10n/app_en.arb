@@ -13,8 +13,8 @@
   "languageMenuTooltip": "Language",
   "languageSystem": "System / 시스템 설정 따르기",
   "languageSystemShort": "System",
-  "aboutTagline": "Markdown notes synced through your own GitHub repository",
-  "aboutDescription": "Keeps your notes as Markdown files and syncs them with your own GitHub repository so you can continue on any PC. No server or subscription needed.",
+  "aboutTagline": "Markdown notes synced through your own Google Drive",
+  "aboutDescription": "Notes are plain Markdown files synced to your own Google Drive, so you can continue on any device. No extra server or subscription.",
   "homeEmptyTitle": "No notes yet",
   "homeEmptyAction": "New note",
   "notesSearchHint": "Search notes",
@@ -570,5 +570,96 @@
   "reminderPast": "Pick a time in the future",
   "reminderDone": "Done",
   "reminderSnooze": "In 10 min",
-  "reminderOpen": "Open note"
+  "reminderOpen": "Open note",
+  "syncNotConnectedDrive": "Connect Google Drive",
+  "syncMoved": "Move to Google Drive",
+  "syncMovedDetail": "Your notes were moved to Google Drive on another device. Click to move this device too.",
+  "syncUpdateRequired": "Update required",
+  "syncUpdateRequiredDetail": "The synced data uses a newer format written by Notes2Hub {version}. Sync is paused to protect your notes. Please update the app.",
+  "@syncUpdateRequiredDetail": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsDrive": "Google Drive",
+  "settingsDriveLogin": "Sign in with Google",
+  "settingsDriveMigrate": "Move to Google Drive",
+  "settingsDriveMigrateHint": "Notes currently sync through GitHub. Move to Google Drive to continue on every device just by signing in.",
+  "settingsDriveSignedIn": "Syncing with the Google Drive of {email}",
+  "@settingsDriveSignedIn": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsDriveSignedOut": "Sign in to sync notes through the Notes2Hub folder in your Google Drive",
+  "driveUnavailable": "This build has no Google sign-in configuration, so Google Drive is unavailable.",
+  "driveConnectTitle": "Connect Google Drive",
+  "driveSignInHint": "Choose your Google account in the browser and approve. This continues automatically.",
+  "driveScopeHint": "Notes2Hub can only see the files it creates, never the rest of your Drive.",
+  "driveSignInDonePage": "Signed in. Close this window and return to Notes2Hub.",
+  "driveReopenBrowser": "Reopen browser",
+  "driveMigrateTitle": "Move to Google Drive",
+  "driveMigrateBody": "All notes and images in your GitHub repository are copied to Google Drive. Nothing on this device or in the GitHub history is deleted.\n\nAfterwards GitHub is no longer used for syncing. On other devices, update the app and sign in with the same Google account.",
+  "driveMigrateRequiredBody": "Your notes were moved to Google Drive on another device ({device}). Syncing through GitHub has stopped.\n\nSign in with the same Google account ({account}) to continue. Changes that exist only on this device are merged in.",
+  "@driveMigrateRequiredBody": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      },
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "driveArchive": "Make the GitHub repository read-only (archive)",
+  "driveArchiveHint": "Stops devices that have not been updated from uploading to GitHub. You can undo this in the GitHub settings. Turn it off if you use the repository for anything else.",
+  "driveMigrateStart": "Sign in and move",
+  "driveLater": "Later",
+  "driveStepGitHub": "Getting the latest notes from GitHub…",
+  "driveStepUpload": "Syncing with Google Drive…",
+  "driveStepUploadCount": "Syncing with Google Drive… {done}/{total}",
+  "@driveStepUploadCount": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "driveStepMark": "Marking the GitHub repository as moved…",
+  "driveMigrated": "Your notes are now on Google Drive",
+  "driveFailed": "Could not finish: {error}\nYour notes are untouched. Try again to continue.",
+  "@driveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "driveNeedsGitHub": "The latest notes must be fetched from GitHub first, but the GitHub sign-in has expired.",
+  "driveWrongAccount": "The notes moved by your other device are not in this Google account. Sign in as {account}.",
+  "@driveWrongAccount": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "driveOtherAccount": "Use another account",
+  "driveUseThisAccount": "Continue with this account",
+  "driveHandoffPending": "Your notes are on Google Drive, but the GitHub repository is not marked as moved yet, so other devices cannot tell. This is retried automatically. {error}",
+  "@driveHandoffPending": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "driveHandoffSkip": "Skip and disconnect GitHub"
 }

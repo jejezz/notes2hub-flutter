@@ -9,13 +9,13 @@
 <h1 align="center">Notes2Hub</h1>
 
 <p align="center">
-  Markdown notes synced through <b>your own GitHub repository</b> — write, save locally, and sync across PCs with no server or subscription.
+  Markdown notes synced through <b>your own Google Drive</b> — write, save locally, and sync across PCs with no server or subscription.
 </p>
 
 <p align="center">
   <a href="https://github.com/jejezz/notes2hub-flutter/releases/latest"><img src="https://img.shields.io/github/v/release/jejezz/notes2hub-flutter?style=flat-square&color=4c9dff" alt="Latest release"></a>
   <a href="https://github.com/jejezz/notes2hub-flutter/releases"><img src="https://img.shields.io/github/downloads/jejezz/notes2hub-flutter/total?style=flat-square&color=7c5cff" alt="Downloads"></a>
-  <img src="https://img.shields.io/badge/platform-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-34d399?style=flat-square" alt="macOS · Windows · Linux">
+  <img src="https://img.shields.io/badge/platform-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux%20%C2%B7%20Android-34d399?style=flat-square" alt="macOS · Windows · Linux · Android">
   <img src="https://img.shields.io/badge/built%20with-Flutter-02569b?style=flat-square" alt="Flutter">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/jejezz/notes2hub-flutter?style=flat-square" alt="MIT license"></a>
 </p>
@@ -30,8 +30,9 @@
 
 ## Features
 
-- **Your notes, your GitHub repo** — every note is one Markdown file (`notes/<id>.md`) in a repository you own. Free, no server, no subscription, and the notes stay readable without the app.
-- **Save and sync are separate** — *Save* (⌘S) writes a local file only. *Sync* (⇧⌘S) does the git work: commit, merge, push. Manual by default, or automatic 30 seconds after you save.
+- **Your notes, your Google Drive** — just sign in with Google. Every note is one Markdown file (`notes/<id>.md`) in a `Notes2Hub` folder in your Drive, so the notes stay readable without the app. The app can only see files it created.
+- **Moving from GitHub** — notes synced through a GitHub repository (up to v0.6) move in one step with *Move to Google Drive* in the settings. Other devices are asked to follow once they are updated.
+- **Save and sync are separate** — *Save* (⌘S) only writes the local file. *Sync* (⇧⌘S) exchanges changes with Google Drive. Manual by default, or automatic 30 seconds after a save.
 - **Safe across PCs** — pulls happen at launch, on window focus and every 5 minutes. If two PCs edit the same note, the remote version wins and yours is kept as a "(conflict …)" copy — nothing is overwritten and nothing asks you to resolve markers.
 - **Board, not a list** — a quick-capture bar (type, Enter) and cards grouped by day, with image covers and a per-note sync badge. Open a card for a full-screen Markdown editor with preview.
 - **A notes window that stays out of the way** — remembers its size and position, and can dock to the left or right screen edge as a tall, narrow strip. Open a note and the docked window widens for comfortable editing; go back to the board and it narrows again.
@@ -52,14 +53,15 @@ Download from [**Releases**](https://github.com/jejezz/notes2hub-flutter/release
 | macOS 26.0+ (Apple Silicon) | `Notes2Hub-<version>-macos-arm64.dmg` — open it and drag Notes2Hub to Applications |
 | Windows 10/11 (x64) | `Notes2Hub-<version>-windows-x64-setup.exe` |
 | Linux (x64) | `Notes2Hub-<version>-linux-x64.tar.gz` — extract and run `./install.sh` (`--remove` to uninstall) |
+| Android 7.0+ (64-bit) | `Notes2Hub-<version>-android-arm64.apk` — open it on the phone (allow installing from this source) |
 
 **Windows:** the installer isn't code-signed yet, so SmartScreen says "Windows protected your PC" — choose **More info → Run anyway**.
 
-**Phones:** Android and iOS builds are not part of the releases for now. The mobile code is in the repository — see [docs/MOBILE_PLAN.md](docs/MOBILE_PLAN.md) and [docs/MOBILE_RELEASE.md](docs/MOBILE_RELEASE.md).
+**Phones:** the Android app is a normal APK, not on Google Play (32-bit phones aren't supported). To sign in, enter the code shown in the app on Google's page. iOS builds are not part of the releases for now — see [docs/MOBILE_RELEASE.md](docs/MOBILE_RELEASE.md).
 
 ## How it works
 
-Notes2Hub talks to GitHub with libgit2 (via `git2dart`) inside a background isolate, so it needs no installed `git` and the UI never freezes during a push. Merges happen per file, and because each note has its own UUID filename, two PCs almost never touch the same file. Your GitHub token lives only in the OS keychain.
+Notes2Hub uses the Drive REST API and compares each file with the last synced version on both sides, so only changed files travel. Because each note has its own UUID filename, two PCs almost never touch the same file. The only permission is `drive.file`, and the sign-in lives only in the OS keychain. The synced data carries a format number and the app version, which keeps an outdated app from damaging newer data. `git2dart` (libgit2) is still used to read and move notes from an earlier GitHub repository.
 
 ## Development
 
@@ -68,13 +70,13 @@ flutter pub get
 flutter run -d macos
 ```
 
-Browser sign-in works out of the box: the GitHub Client ID (not a secret) is built in. To override build values locally, put them in `dart_defines.local.json`, which is git-ignored: copy `dart_defines.local.example.json` to that name, fill it in, and run through the wrapper — it adds `--dart-define-from-file` only when the file exists:
+Google sign-in needs an OAuth client — see [docs/GOOGLE_DRIVE_SETUP.md](docs/GOOGLE_DRIVE_SETUP.md) (Korean). Keep the values in `dart_defines.local.json`, which is git-ignored: copy `dart_defines.local.example.json` to that name, fill it in, and run through the wrapper — it adds `--dart-define-from-file` only when the file exists. A build without them only has the earlier GitHub sync:
 
 ```bash
 tool/flutter_local.sh run -d macos
 ```
 
-macOS builds are Apple Silicon only (the bundled libgit2 is arm64 and needs macOS 26). On Linux the app needs OpenSSL 3 (`libssl3`) and a secret service such as gnome-keyring (`libsecret-1-0`) for the saved token. To use your own GitHub OAuth App for browser sign-in, enable *Device Flow* on it and pass `--dart-define=NOTES2HUB_GITHUB_CLIENT_ID=<client id>`. Design notes and decisions: [docs/PLAN.md](docs/PLAN.md).
+macOS builds are Apple Silicon only (the bundled libgit2 is arm64 and needs macOS 26). On Linux the app needs OpenSSL 3 (`libssl3`) and a secret service such as gnome-keyring (`libsecret-1-0`) for the saved token. Design notes and decisions: [docs/PLAN.md](docs/PLAN.md).
 
 Releasing: `scripts/bump-version.sh patch`, merge, then tag `vX.Y.Z`; running `gh workflow run release.yml --ref vX.Y.Z -f publish=true` on that tag (Daylight Taskbench does it) builds and publishes every platform. Rules: [application-release-templates/conventions](https://github.com/jejezz/application-release-templates/tree/main/conventions).
 

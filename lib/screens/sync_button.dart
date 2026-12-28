@@ -41,9 +41,15 @@ class SyncButton extends StatelessWidget {
 
     final (IconData icon, Color? color, String label, String? detail) = () {
       if (sync.tokenUnreadable) return (Icons.key_off_rounded, AppColors.warning, l10n.syncTokenUnreadable, sync.error);
-      if (!sync.connected) return (Icons.cloud_off_rounded, muted, l10n.syncNotConnected, null);
+      if (sync.migrationRequired) return (Icons.drive_file_move_outline, AppColors.warning, l10n.syncMoved, l10n.syncMovedDetail);
+      if (!sync.connected) {
+        return (Icons.cloud_off_rounded, muted, sync.driveAvailable ? l10n.syncNotConnectedDrive : l10n.syncNotConnected, null);
+      }
       if (sync.syncing) return (Icons.sync_rounded, null, l10n.syncRunning, null);
       if (sync.needsReauth) return (Icons.lock_reset_rounded, AppColors.warning, l10n.syncReauth, sync.error);
+      if (sync.updateRequired case final v?) {
+        return (Icons.system_update_alt_rounded, AppColors.warning, l10n.syncUpdateRequired, l10n.syncUpdateRequiredDetail(v));
+      }
       if (sync.offline) return (Icons.cloud_off_rounded, AppColors.warning, l10n.syncOffline, null);
       if (sync.error != null) return (Icons.error_outline_rounded, theme.colorScheme.error, l10n.syncError, sync.error);
       if (sync.pending > 0) {
@@ -56,9 +62,10 @@ class SyncButton extends StatelessWidget {
     }();
 
     final message =
-        '$label\n${detail ?? '${l10n.syncTooltip} ($shortcut)'}${sync.repoFullName == null ? '' : '\n${sync.repoFullName}'}';
+        '$label\n${detail ?? '${l10n.syncTooltip} ($shortcut)'}${sync.targetLabel == null ? '' : '\n${sync.targetLabel}'}';
     final onPressed = switch (sync) {
       _ when sync.syncing => null,
+      _ when sync.migrationRequired => onSync,
       _ when sync.tokenUnreadable => sync.retryLogin,
       _ when sync.connected && !sync.needsReauth => onSync,
       _ => onOpenSettings,
@@ -77,7 +84,7 @@ class SyncButton extends StatelessWidget {
       );
     }
     return Tooltip(
-      message: detail ?? '${l10n.syncTooltip} ($shortcut)${sync.repoFullName == null ? '' : '\n${sync.repoFullName}'}',
+      message: detail ?? '${l10n.syncTooltip} ($shortcut)${sync.targetLabel == null ? '' : '\n${sync.targetLabel}'}',
       child: TextButton.icon(
         onPressed: onPressed,
         icon: leading,

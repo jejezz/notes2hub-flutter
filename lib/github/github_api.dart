@@ -124,6 +124,35 @@ class GitHubApi {
     return _repo(j);
   }
 
+  /// 저장소에 글 파일 하나를 커밋한다(있으면 바꾼다). 로컬 git 작업 폴더는 건드리지 않는다.
+  Future<void> putFile(String fullName, String path, String content, {required String message}) async {
+    final uri = Uri.parse('$baseUrl/repos/$fullName/contents/$path');
+    String? sha;
+    try {
+      final old = await _send(() => _client.get(uri, headers: _headers)) as Map;
+      sha = old['sha'] as String?;
+      final text = old['content'];
+      // 같은 내용이면 다시 커밋하지 않는다 (보관된 저장소에서 재시도해도 실패하지 않게).
+      if (text is String && utf8.decode(base64.decode(text.replaceAll(RegExp(r'\s'), '')), allowMalformed: true) == content) return;
+    } on GitHubApiException catch (e) {
+      if (e.statusCode != 404) rethrow;
+    }
+    await _send(() => _client.put(
+          uri,
+          headers: {..._headers, 'Content-Type': 'application/json'},
+          body: jsonEncode({'message': message, 'content': base64.encode(utf8.encode(content)), 'sha': ?sha}),
+        ));
+  }
+
+  /// 저장소를 읽기 전용(보관)으로 바꾼다. GitHub 설정에서 언제든 되돌릴 수 있다.
+  Future<void> archive(String fullName) async {
+    await _send(() => _client.patch(
+          Uri.parse('$baseUrl/repos/$fullName'),
+          headers: {..._headers, 'Content-Type': 'application/json'},
+          body: jsonEncode({'archived': true}),
+        ));
+  }
+
   /// 저장소에 [kNotesTopic] 표식을 붙인다 (이미 있으면 아무것도 하지 않는다). 토픽 설정은 전체를 교체하므로
   /// 기존 토픽을 읽어 합친다. 권한이 없으면 실패할 수 있다 — 표식은 편의 기능이라 호출하는 쪽이 무시한다.
   Future<void> ensureNotesTopic(String fullName) async {

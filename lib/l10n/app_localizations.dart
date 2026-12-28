@@ -176,13 +176,13 @@ abstract class AppLocalizations {
   /// No description provided for @aboutTagline.
   ///
   /// In ko, this message translates to:
-  /// **'내 GitHub 저장소로 동기화하는 Markdown 메모 앱'**
+  /// **'내 Google Drive로 동기화하는 Markdown 메모 앱'**
   String get aboutTagline;
 
   /// No description provided for @aboutDescription.
   ///
   /// In ko, this message translates to:
-  /// **'메모를 Markdown 파일로 저장하고, 내 GitHub 저장소에 동기화해 여러 PC에서 이어서 씁니다. 별도 서버나 구독이 필요 없습니다.'**
+  /// **'메모를 Markdown 파일로 저장하고, 내 Google Drive에 동기화해 여러 기기에서 이어서 씁니다. 별도 서버나 구독이 필요 없습니다.'**
   String get aboutDescription;
 
   /// No description provided for @homeEmptyTitle.
@@ -476,7 +476,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAccount.
   ///
   /// In ko, this message translates to:
-  /// **'GitHub 계정'**
+  /// **'GitHub 계정 (예전 방식)'**
   String get settingsAccount;
 
   /// No description provided for @settingsSignedInAs.
@@ -1648,6 +1648,222 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'메모 열기'**
   String get reminderOpen;
+
+  /// No description provided for @syncNotConnectedDrive.
+  ///
+  /// In ko, this message translates to:
+  /// **'Google Drive 연결'**
+  String get syncNotConnectedDrive;
+
+  /// No description provided for @syncMoved.
+  ///
+  /// In ko, this message translates to:
+  /// **'Google Drive로 옮겨야 함'**
+  String get syncMoved;
+
+  /// No description provided for @syncMovedDetail.
+  ///
+  /// In ko, this message translates to:
+  /// **'다른 기기에서 메모를 Google Drive로 옮겼습니다. 눌러서 이 기기도 옮기세요.'**
+  String get syncMovedDetail;
+
+  /// No description provided for @syncUpdateRequired.
+  ///
+  /// In ko, this message translates to:
+  /// **'앱 업데이트 필요'**
+  String get syncUpdateRequired;
+
+  /// No description provided for @syncUpdateRequiredDetail.
+  ///
+  /// In ko, this message translates to:
+  /// **'동기화 데이터가 Notes2Hub {version}에서 만든 새 형식입니다. 메모를 보호하려고 동기화를 멈췄습니다. 앱을 업데이트하세요.'**
+  String syncUpdateRequiredDetail(String version);
+
+  /// No description provided for @settingsDrive.
+  ///
+  /// In ko, this message translates to:
+  /// **'Google Drive'**
+  String get settingsDrive;
+
+  /// No description provided for @settingsDriveLogin.
+  ///
+  /// In ko, this message translates to:
+  /// **'Google 계정으로 로그인'**
+  String get settingsDriveLogin;
+
+  /// No description provided for @settingsDriveMigrate.
+  ///
+  /// In ko, this message translates to:
+  /// **'Google Drive로 옮기기'**
+  String get settingsDriveMigrate;
+
+  /// No description provided for @settingsDriveMigrateHint.
+  ///
+  /// In ko, this message translates to:
+  /// **'지금은 GitHub 저장소로 동기화합니다. Google Drive로 옮기면 로그인만으로 모든 기기에서 이어서 쓸 수 있습니다.'**
+  String get settingsDriveMigrateHint;
+
+  /// No description provided for @settingsDriveSignedIn.
+  ///
+  /// In ko, this message translates to:
+  /// **'{email} 계정의 Google Drive로 동기화합니다'**
+  String settingsDriveSignedIn(String email);
+
+  /// No description provided for @settingsDriveSignedOut.
+  ///
+  /// In ko, this message translates to:
+  /// **'로그인하면 Google Drive의 Notes2Hub 폴더로 메모를 동기화합니다'**
+  String get settingsDriveSignedOut;
+
+  /// No description provided for @driveUnavailable.
+  ///
+  /// In ko, this message translates to:
+  /// **'이 빌드에는 Google 로그인 설정이 없어 Google Drive를 쓸 수 없습니다.'**
+  String get driveUnavailable;
+
+  /// No description provided for @driveConnectTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'Google Drive 연결'**
+  String get driveConnectTitle;
+
+  /// No description provided for @driveSignInHint.
+  ///
+  /// In ko, this message translates to:
+  /// **'브라우저에서 Google 계정을 고르고 승인하세요. 끝나면 자동으로 이어집니다.'**
+  String get driveSignInHint;
+
+  /// No description provided for @driveScopeHint.
+  ///
+  /// In ko, this message translates to:
+  /// **'Notes2Hub는 자기가 만든 파일만 볼 수 있고, Drive의 다른 파일은 볼 수 없습니다.'**
+  String get driveScopeHint;
+
+  /// No description provided for @driveSignInDonePage.
+  ///
+  /// In ko, this message translates to:
+  /// **'로그인했습니다. 이 창을 닫고 Notes2Hub로 돌아가세요.'**
+  String get driveSignInDonePage;
+
+  /// No description provided for @driveReopenBrowser.
+  ///
+  /// In ko, this message translates to:
+  /// **'브라우저 다시 열기'**
+  String get driveReopenBrowser;
+
+  /// No description provided for @driveMigrateTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'Google Drive로 옮기기'**
+  String get driveMigrateTitle;
+
+  /// No description provided for @driveMigrateBody.
+  ///
+  /// In ko, this message translates to:
+  /// **'GitHub 저장소의 메모와 이미지를 모두 Google Drive로 옮깁니다. 이 기기의 메모와 GitHub의 기록은 지워지지 않습니다.\n\n옮긴 뒤에는 GitHub로 동기화하지 않습니다. 다른 기기에서는 앱을 업데이트하고 같은 Google 계정으로 로그인하면 됩니다.'**
+  String get driveMigrateBody;
+
+  /// No description provided for @driveMigrateRequiredBody.
+  ///
+  /// In ko, this message translates to:
+  /// **'다른 기기({device})에서 메모를 Google Drive로 옮겼습니다. GitHub 동기화는 멈췄습니다.\n\n같은 Google 계정({account})으로 로그인하면 이 기기에만 있던 변경까지 합쳐서 이어서 쓸 수 있습니다.'**
+  String driveMigrateRequiredBody(String device, String account);
+
+  /// No description provided for @driveArchive.
+  ///
+  /// In ko, this message translates to:
+  /// **'GitHub 저장소를 읽기 전용(보관)으로 바꾸기'**
+  String get driveArchive;
+
+  /// No description provided for @driveArchiveHint.
+  ///
+  /// In ko, this message translates to:
+  /// **'업데이트하지 않은 기기가 GitHub에 계속 올리지 못하게 막습니다. GitHub 설정에서 언제든 되돌릴 수 있습니다. 저장소를 다른 용도로도 쓴다면 끄세요.'**
+  String get driveArchiveHint;
+
+  /// No description provided for @driveMigrateStart.
+  ///
+  /// In ko, this message translates to:
+  /// **'로그인하고 옮기기'**
+  String get driveMigrateStart;
+
+  /// No description provided for @driveLater.
+  ///
+  /// In ko, this message translates to:
+  /// **'나중에'**
+  String get driveLater;
+
+  /// No description provided for @driveStepGitHub.
+  ///
+  /// In ko, this message translates to:
+  /// **'GitHub에서 최신 메모를 가져오는 중…'**
+  String get driveStepGitHub;
+
+  /// No description provided for @driveStepUpload.
+  ///
+  /// In ko, this message translates to:
+  /// **'Google Drive와 맞추는 중…'**
+  String get driveStepUpload;
+
+  /// No description provided for @driveStepUploadCount.
+  ///
+  /// In ko, this message translates to:
+  /// **'Google Drive와 맞추는 중… {done}/{total}'**
+  String driveStepUploadCount(int done, int total);
+
+  /// No description provided for @driveStepMark.
+  ///
+  /// In ko, this message translates to:
+  /// **'GitHub에 이전 표시를 남기는 중…'**
+  String get driveStepMark;
+
+  /// No description provided for @driveMigrated.
+  ///
+  /// In ko, this message translates to:
+  /// **'메모를 Google Drive로 옮겼습니다'**
+  String get driveMigrated;
+
+  /// No description provided for @driveFailed.
+  ///
+  /// In ko, this message translates to:
+  /// **'완료하지 못했습니다: {error}\n메모는 그대로 있습니다. 다시 시도하면 이어서 합니다.'**
+  String driveFailed(String error);
+
+  /// No description provided for @driveNeedsGitHub.
+  ///
+  /// In ko, this message translates to:
+  /// **'옮기기 전에 GitHub의 최신 메모를 받아야 하는데 GitHub 로그인이 만료됐습니다.'**
+  String get driveNeedsGitHub;
+
+  /// No description provided for @driveWrongAccount.
+  ///
+  /// In ko, this message translates to:
+  /// **'다른 기기가 옮긴 메모가 이 Google 계정에 없습니다. {account} 계정으로 로그인하세요.'**
+  String driveWrongAccount(String account);
+
+  /// No description provided for @driveOtherAccount.
+  ///
+  /// In ko, this message translates to:
+  /// **'다른 계정으로 로그인'**
+  String get driveOtherAccount;
+
+  /// No description provided for @driveUseThisAccount.
+  ///
+  /// In ko, this message translates to:
+  /// **'이 계정으로 계속'**
+  String get driveUseThisAccount;
+
+  /// No description provided for @driveHandoffPending.
+  ///
+  /// In ko, this message translates to:
+  /// **'메모는 Google Drive로 옮겼지만 GitHub에 이전 표시를 아직 남기지 못해 다른 기기가 알 수 없습니다. 자동으로 다시 시도합니다. {error}'**
+  String driveHandoffPending(String error);
+
+  /// No description provided for @driveHandoffSkip.
+  ///
+  /// In ko, this message translates to:
+  /// **'표시하지 않고 GitHub 연결 해제'**
+  String get driveHandoffSkip;
 }
 
 class _AppLocalizationsDelegate

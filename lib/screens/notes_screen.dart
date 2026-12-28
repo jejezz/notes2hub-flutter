@@ -36,6 +36,7 @@ import 'board_view.dart';
 import 'ctrl_edit_shortcuts.dart';
 import 'note_preview.dart';
 import 'settings_dialog.dart';
+import 'drive_dialog.dart';
 import 'history_dialog.dart';
 import 'sync_button.dart';
 import 'trash_dialog.dart';
@@ -105,12 +106,14 @@ class _NotesScreenState extends State<NotesScreen> with WidgetsBindingObserver {
     c.addListener(_onSelectionChanged);
     _syncEditor();
     _syncEvents = sync.events.listen(_onSyncEvent);
+    sync.addListener(_promptMigration);
     _quickEvents = widget.quickCapture?.triggers.listen((_) => _quickCapturePopup());
   }
 
   @override
   void dispose() {
     _syncEvents?.cancel();
+    sync.removeListener(_promptMigration);
     _quickEvents?.cancel();
     c.removeListener(_syncEditor);
     c.removeListener(_onSelectionChanged);
@@ -281,6 +284,7 @@ class _NotesScreenState extends State<NotesScreen> with WidgetsBindingObserver {
 
   /// 동기화는 저장된 파일만 다룬다. 저장하지 않은 편집이 빠졌다면 알린다.
   Future<void> _syncNow() async {
+    if (sync.migrationRequired) return _migrate();
     if (sync.tokenUnreadable) return sync.retryLogin();
     if (!sync.connected) return _openSettings();
     final skipped = c.unsavedCount;
@@ -289,6 +293,45 @@ class _NotesScreenState extends State<NotesScreen> with WidgetsBindingObserver {
       ScaffoldMessenger.of(context)
         ..clearSnackBars()
         ..showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).syncUnsavedSkipped(skipped))));
+    }
+  }
+
+  bool _migrating = false;
+  bool _moveShown = false;
+
+  /// 다른 기기가 Drive로 옮겼으면 이 기기도 옮기게 하고(실행마다 한 번 띄우고, 그 뒤로는 동기화를 누를 때),
+  /// 아직이면 한 번만 권한다. 권유는 편집을 방해하지 않게 보드에 있을 때만 띄운다.
+  void _promptMigration() {
+    if (!mounted || _migrating || !sync.canMigrate) return;
+    if (sync.migrationRequired) {
+      if (_moveShown) return;
+    } else if (sync.migrationPrompted || !sync.connected || sync.syncing || c.selectedId != null) {
+      return;
+    }
+    _moveShown = _moveShown || sync.migrationRequired;
+    _migrating = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      _migrating = false;
+      if (!mounted) return;
+      await sync.setMigrationPrompted();
+      await _migrate();
+    });
+    WidgetsBinding.instance.scheduleFrame();
+  }
+
+  Future<void> _migrate() async {
+    if (_migrating || !mounted) return;
+    if (!sync.driveAvailable) return _showError(AppLocalizations.of(context).driveUnavailable);
+    _migrating = true;
+    try {
+      final done = await showDriveMigrationDialog(context, sync);
+      if (done == true && mounted) {
+        ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).driveMigrated)));
+      }
+    } finally {
+      _migrating = false;
     }
   }
 

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:git2dart/git2dart.dart' hide Note;
 import 'package:uuid/uuid.dart';
 
+import '../drive/drive_sync_engine.dart' show DriveSyncEngine;
 import '../notes/note.dart';
 import 'sync_models.dart';
 
@@ -12,7 +13,7 @@ import 'sync_models.dart';
 ///
 /// libgit2 호출은 동기식 FFI라 네트워크가 느리면 화면이 멈춘다. 그래서 작업 전체를
 /// Isolate에서 돌리고, 경계에는 문자열·단순 값만 넘긴다.
-class LibGit2Engine implements SyncEngine {
+class LibGit2Engine implements SyncEngine, LegacyRepo {
   LibGit2Engine({
     required this.dir,
     this.caCertPath,
@@ -100,6 +101,53 @@ class LibGit2Engine implements SyncEngine {
     final path = dir.path;
     return Isolate.run(() => _versionContent(path, sha, noteId));
   }
+
+  @override
+  Future<String?> remoteHead() {
+    final path = dir.path;
+    return Isolate.run(() => _onRemote(path, (repo, head) => head.sha));
+  }
+
+  @override
+  Future<String?> remoteFile(String file) {
+    final path = dir.path;
+    return Isolate.run(
+      () => _onRemote(path, (repo, head) {
+        try {
+          final tree = Commit.lookup(repo: repo, oid: head).tree;
+          return Blob.lookup(repo: repo, oid: tree[file].oid).content;
+        } catch (_) {
+          return null; // 그 파일이 없다
+        }
+      }),
+    );
+  }
+
+  @override
+  Future<Map<String, String>?> hashesAt(String sha) {
+    final path = dir.path;
+    return Isolate.run(
+      () => _onRemote(path, (repo, _) {
+        final Tree tree;
+        try {
+          tree = Commit.lookup(repo: repo, oid: Oid.fromSHA(repo, sha)).tree;
+        } catch (_) {
+          return null; // 이 기기는 그 커밋을 받은 적이 없다
+        }
+        final out = <String, String>{};
+        for (final folder in ['notes', 'assets']) {
+          final TreeEntry? entry = tree.entries.where((e) => e.name == folder).firstOrNull;
+          if (entry == null || entry.filemode != GitFilemode.tree) continue;
+          for (final e in Tree.lookup(repo: repo, oid: entry.oid).entries) {
+            final rel = '$folder/${e.name}';
+            if (e.filemode == GitFilemode.tree || !DriveSyncEngine.isTracked(rel)) continue;
+            out[rel] = DriveSyncEngine.hash(rel, Blob.lookup(repo: repo, oid: e.oid).contentBytes);
+          }
+        }
+        return out;
+      }),
+    );
+  }
 }
 
 // ---- 아래는 모두 Isolate 안에서 도는 동기 코드 ------------------------------
@@ -118,11 +166,31 @@ void _setCa(String? ca) {
   }
 }
 
+/// 마지막으로 가져온 원격 브랜치에서 읽는다. 저장소나 원격 브랜치가 없으면 null.
+T? _onRemote<T>(String path, T? Function(Repository repo, Oid head) body) {
+  if (!Directory('$path/.git').existsSync()) return null;
+  final repo = Repository.open(path);
+  try {
+    final name = 'refs/remotes/origin/${_headBranch(path)}';
+    if (!Reference.list(repo).contains(name)) return null;
+    return body(repo, Reference.lookup(repo: repo, name: name).target);
+  } finally {
+    repo.free();
+  }
+}
+
 SyncResult _guard(SyncResult Function() body) {
   try {
     return body();
   } catch (e) {
-    return syncFailure(e.toString());
+    String message;
+    try {
+      message = e.toString();
+    } on FormatException {
+      // 한글 Windows는 네트워크·파일 오류 문구를 UTF-8이 아닌 코드 페이지로 줘서 읽다가 던진다.
+      message = 'git operation failed (system error message is not readable)';
+    }
+    return syncFailure(message);
   }
 }
 

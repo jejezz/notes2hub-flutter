@@ -1,6 +1,6 @@
 # 모바일 릴리스 가이드
 
-> **현재 모바일은 릴리스에서 제외돼 있다.** `release.yml`에서 `build-android`·`build-ios` 잡을 뺐다 — 태그를 달아도 Android APK/AAB는 만들어지지 않고, 릴리스는 macOS·Windows·Linux만 게시한다. 시크릿(`ANDROID_*`)이 없어도 릴리스가 막히지 않는다. 다시 넣으려면 이 변경 이전의 `release.yml`(git 기록의 `build-android`·`build-ios` 잡)을 되살리고 `release` 잡의 `needs`에 추가한다. 아래 내용은 그때를 위한 기록이다.
+> **Android APK는 릴리스에 들어간다(2026-12-28부터), iOS는 제외돼 있다.** `release.yml`의 `build-android`가 APK를 만들어 GitHub Release에 붙인다. iOS를 다시 넣으려면 git 기록(`5e772ff` 이전)의 `build-ios` 잡을 되살린다.
 
 iOS·Android를 배포하기 위해 **사람이 한 번 해 두어야 하는 일**과 CI가 하는 일을 정리한다. 설계와 진행 상황은 [MOBILE_PLAN.md](MOBILE_PLAN.md).
 
@@ -9,8 +9,7 @@ iOS·Android를 배포하기 위해 **사람이 한 번 해 두어야 하는 일
 | 플랫폼 | 파일 | 용도 |
 |---|---|---|
 | Android | `Notes2Hub-<버전>-android-arm64.apk` | GitHub Release에서 직접 설치 |
-| Android | `Notes2Hub-<버전>-android.aab` | Google Play Console에 올리는 파일 (arm64 + x86_64) |
-| iOS | (CI는 서명 없는 빌드 확인만) | TestFlight/App Store는 아래 "iOS" 참고 |
+| iOS | (릴리스에 없음) | TestFlight/App Store는 아래 "iOS" 참고 |
 
 - 버전은 `pubspec.yaml`의 `version: x.y.z+N` 하나다. Android `versionName`/`versionCode`, iOS `CFBundleShortVersionString`/`CFBundleVersion`이 여기서 나온다. `scripts/bump-version.sh`가 `+N`을 항상 1씩 올린다 (스토어는 같은 번호를 다시 받지 않는다).
 - 최소 OS: Android 7.0(API 24), iOS 15.0. **32비트 ARM·x86 기기는 지원하지 않는다** — Flutter 엔진과 앱은 64비트만 만들어서, 해당 라이브러리를 패키지에서 빼 설치 자체가 되지 않게 했다 (`android/app/build.gradle.kts`의 `packaging`).
@@ -31,6 +30,8 @@ keytool -genkeypair -v -keystore ~/notes2hub-upload.jks -keyalg RSA -keysize 204
 | `ANDROID_KEYSTORE_PASSWORD` | 키 저장소 비밀번호 |
 | `ANDROID_KEY_ALIAS` | `upload` |
 | `ANDROID_KEY_PASSWORD` | 키 비밀번호 |
+| `NOTES2HUB_GOOGLE_DEVICE_CLIENT_ID` | 폰용 Google 클라이언트 ID ([GOOGLE_DRIVE_SETUP.md](GOOGLE_DRIVE_SETUP.md) 4번) |
+| `NOTES2HUB_GOOGLE_DEVICE_CLIENT_SECRET` | 같은 클라이언트의 secret |
 
 `gh secret set ANDROID_KEYSTORE_BASE64 < <(base64 -i ~/notes2hub-upload.jks)`처럼 파이프로 넣으면 셸 기록에 값이 남지 않는다. **시크릿이 하나라도 없으면 `build-android`가 실패하고, 그러면 릴리스 전체가 만들어지지 않는다**(모든 플랫폼이 성공해야 게시하는 규칙). 첫 태그를 달기 전에 넣어 둘 것.
 
@@ -46,7 +47,14 @@ keyPassword=...
 
 > **서명이 바뀌면 설치된 앱을 덮어쓸 수 없다.** 지금 개발 중인 폰에 debug 키로 깔린 앱이 있으면, 업로드 키로 서명한 APK를 설치하기 전에 앱을 삭제해야 한다(로컬 메모는 GitHub에 동기화돼 있으면 다시 받는다 — 단, 동기화하지 않은 변경은 사라진다).
 
-### 4. Google Play
+### 4. 폰에 처음 설치하기 전에: 서명 비교
+CI는 APK의 인증서 지문(SHA-256)을 실행 결과의 요약에 적는다. **폰에 깔린 앱의 지문과 같아야** 덮어 설치된다. 다르면 앱을
+지워야 하고 폰의 데이터가 사라지므로, 먼저 폰에서 동기화한다. 깔린 앱의 지문은 그 앱을 만든 APK로 확인한다:
+`apksigner verify --print-certs <그 APK>`.
+
+### 5. Google Play
+> 2026-12-28 결정: **Google Play에는 올리지 않는다.** 아래는 결정이 바뀔 때를 위한 참고다. `.aab`와 Play Console 단계는 건너뛴다.
+
 - 개발자 계정(1회 US$25)과 앱 만들기, **Play 앱 서명**을 켠다: 우리가 가진 건 *업로드 키*이고 Google이 실제 *앱 서명 키*를 보관한다. 업로드 키를 잃어도 Google에 재설정을 요청할 수 있다.
 - 필요한 것: 스토어 설명(한/영)·스크린샷·512px 아이콘(`assets/icon/app_icon_1024.png`에서), **개인정보 처리방침 URL**, 데이터 보안 양식(토큰은 기기 안에만 저장하고 개발자 서버로 아무것도 보내지 않는다 — 메모는 사용자 본인의 GitHub 저장소로만 간다), 콘텐츠 등급, 대상 연령.
 - **새 개인 개발자 계정은 정식 출시 전에 비공개 테스트(여러 명, 일정 기간) 요건이 있을 수 있다.** 계정 종류에 따라 다르니 Play Console의 안내를 확인할 것.
@@ -64,5 +72,4 @@ Apple Developer Program은 연계되어 있다. 아직 안 한 것:
 
 ## 릴리스 순서 (데스크톱과 같다)
 1. `scripts/bump-version.sh <patch|minor|major|x.y.z-rc.N>` → PR → 병합
-2. 병합 커밋에 `vX.Y.Z` 태그 → CI가 macOS·Windows·Linux·Android를 빌드하고 iOS는 컴파일을 확인한 뒤, 전부 성공하면 GitHub Release를 만든다.
-3. Play Console에 `.aab`를 올려 검토를 요청한다(처음에는 내부 테스트 트랙으로).
+2. 병합 커밋에 `vX.Y.Z` 태그 → Taskbench에서 릴리스를 실행하면 CI가 macOS·Windows·Linux·Android를 빌드하고, 전부 성공하면 GitHub Release를 만든다.
