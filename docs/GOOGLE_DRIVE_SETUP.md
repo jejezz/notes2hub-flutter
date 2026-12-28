@@ -75,6 +75,16 @@ Google 정책은 플랫폼마다 클라이언트를 따로 만들도록 한다. 
 **로컬 빌드** — 저장소 폴더의 `dart_defines.local.json`(git 제외 파일)에 넣는다. 파일이 없으면
 `dart_defines.local.example.json`을 복사한다.
 
+값은 비공개 저장소 `jejezz/app-build-secrets` 한 곳에 보관하고, PC마다 손으로 넣지 않고 받아 쓴다(Daylight Tube와 같은 방식).
+`gh auth login`이 되어 있어야 한다.
+
+```bash
+bash tool/build_secrets.sh push   # 값을 넣거나 고친 PC에서
+bash tool/build_secrets.sh pull   # 다른 PC에서 (값이 바뀐 뒤에는 pull --force)
+```
+
+`tool/flutter_local.sh`는 파일이 없으면 스스로 받는다.
+
 ```json
 {
   "NOTES2HUB_GOOGLE_CLIENT_ID": "….apps.googleusercontent.com",
