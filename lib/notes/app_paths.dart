@@ -6,7 +6,7 @@ import 'package:path_provider/path_provider.dart';
 ///   macOS   ~/Library/Application Support/Notes2Hub
 ///   Windows %APPDATA%\Notes2Hub
 ///   Linux   ${XDG_CONFIG_HOME:-~/.config}/Notes2Hub
-/// (macOS 샌드박스에서는 HOME이 앱 컨테이너를 가리키므로 같은 코드가 그대로 동작한다.)
+/// (v0.6까지 macOS는 샌드박스 앱이라 HOME이 앱 컨테이너였다. 옮기는 코드는 sandbox_migration.dart.)
 Future<Directory> appDataDir() async {
   final env = Platform.environment;
   final String? base;

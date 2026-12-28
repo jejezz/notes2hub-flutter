@@ -31,6 +31,7 @@ import 'notes/notes_controller.dart';
 import 'notes/note.dart';
 import 'notes/reminder_notifications.dart';
 import 'notes/reminder_service.dart';
+import 'notes/sandbox_migration.dart';
 import 'screens/reminder_dialogs.dart';
 import 'screens/notes_screen.dart';
 import 'sync/ca_bundle.dart';
@@ -85,6 +86,15 @@ Future<void> _main() async {
   await PlatformSpecific.initialize();
 
   final prefs = await SharedPreferences.getInstance();
+  final home = Platform.environment['HOME'];
+  if (Platform.isMacOS && home != null) {
+    // 설정과 메모를 읽기 전에 해야 한다.
+    await SandboxMigration(
+      home: home,
+      bundleId: (await PackageInfo.fromPlatform()).packageName,
+      target: await appDataDir(),
+    ).run(prefs);
+  }
   WindowLayout? windowLayout;
   Future<void> Function()? showWindow;
   if (_isDesktop) {

@@ -23,6 +23,7 @@ Google Drive로 동기화하는 Markdown 메모 앱(v0.6까지는 GitHub 저장�
 - UI: 시작 화면 = 카드 **보드**(빠른 메모 입력창 + 날짜별 masonry 카드 + 동기화 칩), 카드를 열면 **전체 화면 편집 페이지**(←/Esc로 복귀). 보드·편집기 코드는 `lib/screens/board_view.dart`, `notes_screen.dart`.
 - **통합 테스트(`-d macos`)는 실제 앱의 키체인·컨테이너를 공유한다** — 테스트 전용 키/임시 폴더만 쓸 것.
 - 이미지 1MiB 이상이면 JPEG로 자동 변환(GIF/움직이는 이미지는 변환 없이 거부). 첨부는 `assets/`, 메모에서는 `../assets/<파일>`로 참조.
+- **macOS 앱 샌드박스는 끈다**(v0.7.0부터, 다른 앱과 같다. 켜면 앱이 받은 업데이트 DMG를 Gatekeeper가 막는다). 다시 켜면 데이터 위치가 바뀐다. v0.6까지의 메모·설정은 `lib/notes/sandbox_migration.dart`가 컨테이너에서 복사한다.
 - git 엔진은 `SyncEngine` 인터페이스 뒤에 둔다: git2dart(libgit2, 기본) → 실패 시 git CLI(데스크톱)/REST API(모바일).
 - **macOS는 Apple Silicon + macOS 26.0+ 전용** (git2dart 동봉 libgit2가 arm64·minos 26.0). DMG 이름은 `macos-arm64`. Intel/구형 macOS가 필요해지면 `GitCliEngine` 추가.
 - 소스 repo(`notes2hub-flutter`)와 메모 데이터 repo(`notes2hub-data` 등)는 별개.
