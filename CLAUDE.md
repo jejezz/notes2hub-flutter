@@ -11,7 +11,7 @@ Google Drive로 동기화하는 Markdown 메모 앱(v0.6까지는 GitHub 저장�
 - **원격에 없다고 로컬 메모를 지우지 않는다**: 폴더 id가 바뀌면 기준을 버리고, 파일은 직접 조회해 휴지통인지 확인한 뒤에만 지운다.
 - **형식 번호 `kDataFormat`**(`lib/sync/data_format.dart`)은 예전 앱이 읽거나 쓰면 데이터가 망가지는 변경을 할 때만 올린다. 원격이 더 높으면 앱은 읽기·쓰기를 모두 멈추고 업데이트를 요구한다. frontmatter의 모르는 항목은 `Note.extra`가 보존한다.
 - **GitHub는 옮기기 전용**: `SyncService.migrateToDrive`. 옮기면 저장소에 `.notes2hub/moved.json`(새 앱용)과 `notes/notes2hub-moved.md`(예전 앱용 안내, 알람으로 뜬다)를 남기고, 선택하면 저장소를 보관(읽기 전용)한다. 새 앱은 표시를 보면 GitHub 동기화를 멈춘다.
-- Google Client ID·Secret은 커밋하지 않는다: 배포는 저장소 시크릿, 로컬은 `dart_defines.local.json`. 만드는 법은 [docs/GOOGLE_DRIVE_SETUP.md](docs/GOOGLE_DRIVE_SETUP.md). 값이 없는 빌드는 예전 GitHub 동기화만 된다.
+- Google Client ID·Secret은 커밋하지 않는다. 원본은 비공개 저장소 `app-build-secrets`이고, 에셋 변환기 `tool/google_client_asset`가 모든 빌드에 넣는다(`--dart-define`을 쓰지 않는다. `assets/config/google_clients.json`에는 값을 적지 않는다). 변환기는 application-release-templates의 사본이라 고치지 않는다. 만드는 법은 [docs/GOOGLE_DRIVE_SETUP.md](docs/GOOGLE_DRIVE_SETUP.md). 값이 없으면 release 빌드는 멈추고, debug 빌드는 예전 GitHub 동기화만 된다.
 
 ## 핵심 규칙 (docs/PLAN.md 요약)
 - **저장** = 로컬 파일 기록만(git 없음). **동기화** = Drive와 주고받기(예전 GitHub 저장소는 commit + pull(merge) + push). 수동이 기본, 옵션으로 저장 후 30초 자동.
@@ -29,7 +29,7 @@ Google Drive로 동기화하는 Markdown 메모 앱(v0.6까지는 GitHub 저장�
 - **macOS는 Apple Silicon + macOS 26.0+ 전용** (git2dart 동봉 libgit2가 arm64·minos 26.0). DMG 이름은 `macos-arm64`. Intel/구형 macOS가 필요해지면 `GitCliEngine` 추가.
 - 소스 repo(`notes2hub-flutter`)와 메모 데이터 repo(`notes2hub-data` 등)는 별개.
 - 토큰은 보안 저장소에만, 로그/파일 금지.
-- GitHub OAuth App의 Client ID는 비밀이 아니므로 코드 기본값(`lib/github/github_config.dart`)으로 커밋한다 — 어떻게 빌드해도 브라우저 로그인이 된다. 다른 값을 쓸 때만 `--dart-define=NOTES2HUB_GITHUB_CLIENT_ID`(배포는 repo 변수·시크릿, 로컬은 git 제외 파일 `dart_defines.local.json` + `tool/flutter_local.sh run|build|test …`)로 덮어쓴다. **Client Secret, 토큰, 서명 키 같은 비밀 값은 커밋하지 않는다.**
+- GitHub OAuth App의 Client ID는 비밀이 아니므로 코드 기본값(`lib/github/github_config.dart`)으로 커밋한다 — 어떻게 빌드해도 브라우저 로그인이 된다. 다른 값을 쓸 때만 `--dart-define=NOTES2HUB_GITHUB_CLIENT_ID`(배포는 repo 변수·시크릿)로 덮어쓴다. **Client Secret, 토큰, 서명 키 같은 비밀 값은 커밋하지 않는다.**
 
 ## 현재 단계
 Phase 0(뼈대 + macOS PoC), Phase 1(로컬 메모 CRUD·검색·Markdown 편집/미리보기·저장·초안 복구) 완료. Phase 2(GitHub 로그인·repo 생성/선택·동기화·자동 pull, 실사용 확인됨)와 Phase 3(자동 재시도·올리지 못한 변경 추적·git 작업 직렬화·상태 표시) 완료. Phase 4(이미지 첨부: 붙여넣기·드롭·선택, 1MiB 초과 시 JPEG 변환, assets/ 동기화) 완료. Phase 5 완료: CI 빌드 검증(macOS·Windows·Linux) 통과, `v0.1.0-rc.1` 프리릴리스 게시·파일 확인됨(2026-10-04), rc.2 불필요. 남은 것: Windows/Linux 실기기 실행 확인, 실제 스크린샷·데모 GIF, 아이콘(임시 글리프), 브라우저 로그인용 Client ID, 정식 v0.1.0. 이후 Phase는 docs/PLAN.md §8.

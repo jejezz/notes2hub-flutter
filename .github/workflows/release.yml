@@ -55,6 +55,10 @@ env:
   # Pin Flutter so re-running a tag rebuilds the same thing
   # (conventions/workflow.md §3). Bump it in a PR.
   FLUTTER_VERSION: "3.47.1"
+  # Google sign-in values: the content of dart_defines.local.json. The asset
+  # transformer (tool/google_client_asset) puts them in the app and stops a
+  # release build without them (docs/GOOGLE_DRIVE_SETUP.md §5).
+  DART_DEFINES_LOCAL_JSON: ${{ secrets.DART_DEFINES_LOCAL_JSON }}
 
 # Flutter app in a subfolder (see the header):
 # defaults:
@@ -181,7 +185,7 @@ jobs:
 
       - run: flutter pub get
 
-      - run: flutter build macos --release --dart-define=NOTES2HUB_GITHUB_CLIENT_ID=${{ vars.NOTES2HUB_GITHUB_CLIENT_ID || secrets.NOTES2HUB_GITHUB_CLIENT_ID }} --dart-define=NOTES2HUB_GOOGLE_CLIENT_ID=${{ vars.NOTES2HUB_GOOGLE_CLIENT_ID || secrets.NOTES2HUB_GOOGLE_CLIENT_ID }} --dart-define=NOTES2HUB_GOOGLE_CLIENT_SECRET=${{ secrets.NOTES2HUB_GOOGLE_CLIENT_SECRET }}
+      - run: flutter build macos --release --dart-define=NOTES2HUB_GITHUB_CLIENT_ID=${{ vars.NOTES2HUB_GITHUB_CLIENT_ID || secrets.NOTES2HUB_GITHUB_CLIENT_ID }}
 
       # Requires the MACOS_CERTIFICATE_* / MACOS_KEYCHAIN_PASSWORD secrets
       # (see README). Without a Developer ID certificate yet, delete this
@@ -284,7 +288,7 @@ jobs:
 
       - run: flutter pub get
 
-      - run: flutter build windows --release --dart-define=NOTES2HUB_GITHUB_CLIENT_ID=${{ vars.NOTES2HUB_GITHUB_CLIENT_ID || secrets.NOTES2HUB_GITHUB_CLIENT_ID }} --dart-define=NOTES2HUB_GOOGLE_CLIENT_ID=${{ vars.NOTES2HUB_GOOGLE_CLIENT_ID || secrets.NOTES2HUB_GOOGLE_CLIENT_ID }} --dart-define=NOTES2HUB_GOOGLE_CLIENT_SECRET=${{ secrets.NOTES2HUB_GOOGLE_CLIENT_SECRET }}
+      - run: flutter build windows --release --dart-define=NOTES2HUB_GITHUB_CLIENT_ID=${{ vars.NOTES2HUB_GITHUB_CLIENT_ID || secrets.NOTES2HUB_GITHUB_CLIENT_ID }}
 
       - name: Install Inno Setup
         run: choco install innosetup --no-progress -y
@@ -344,7 +348,7 @@ jobs:
 
       - run: flutter pub get
 
-      - run: flutter build linux --release --dart-define=NOTES2HUB_GITHUB_CLIENT_ID=${{ vars.NOTES2HUB_GITHUB_CLIENT_ID || secrets.NOTES2HUB_GITHUB_CLIENT_ID }} --dart-define=NOTES2HUB_GOOGLE_CLIENT_ID=${{ vars.NOTES2HUB_GOOGLE_CLIENT_ID || secrets.NOTES2HUB_GOOGLE_CLIENT_ID }} --dart-define=NOTES2HUB_GOOGLE_CLIENT_SECRET=${{ secrets.NOTES2HUB_GOOGLE_CLIENT_SECRET }}
+      - run: flutter build linux --release --dart-define=NOTES2HUB_GITHUB_CLIENT_ID=${{ vars.NOTES2HUB_GITHUB_CLIENT_ID || secrets.NOTES2HUB_GITHUB_CLIENT_ID }}
 
       # conventions/packaging.md §4: the bundle plus an icon, a .desktop
       # entry and linux/install.sh, which puts the app under ~/.local so it
@@ -417,19 +421,16 @@ jobs:
           cache: true
 
       # Stop early: without the keystore Gradle would sign with a throwaway
-      # debug key, and without the Google values the app builds with Drive off.
+      # debug key.
       - name: Restore the signing key
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          NOTES2HUB_GOOGLE_DEVICE_CLIENT_ID: ${{ secrets.NOTES2HUB_GOOGLE_DEVICE_CLIENT_ID }}
-          NOTES2HUB_GOOGLE_DEVICE_CLIENT_SECRET: ${{ secrets.NOTES2HUB_GOOGLE_DEVICE_CLIENT_SECRET }}
         run: |
           MISSING=0
-          for v in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD \
-                   NOTES2HUB_GOOGLE_DEVICE_CLIENT_ID NOTES2HUB_GOOGLE_DEVICE_CLIENT_SECRET; do
+          for v in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
             if [ -z "${!v}" ]; then
               echo "::error::The $v secret is missing — see docs/MOBILE_RELEASE.md"
               MISSING=1
@@ -449,7 +450,7 @@ jobs:
       - run: flutter pub get
 
       # Phones sign in with their own Google client (docs/GOOGLE_DRIVE_SETUP.md).
-      - run: flutter build apk --release --target-platform android-arm64 --dart-define=NOTES2HUB_GITHUB_CLIENT_ID=${{ vars.NOTES2HUB_GITHUB_CLIENT_ID || secrets.NOTES2HUB_GITHUB_CLIENT_ID }} --dart-define=NOTES2HUB_GOOGLE_DEVICE_CLIENT_ID=${{ secrets.NOTES2HUB_GOOGLE_DEVICE_CLIENT_ID }} --dart-define=NOTES2HUB_GOOGLE_DEVICE_CLIENT_SECRET=${{ secrets.NOTES2HUB_GOOGLE_DEVICE_CLIENT_SECRET }}
+      - run: flutter build apk --release --target-platform android-arm64 --dart-define=NOTES2HUB_GITHUB_CLIENT_ID=${{ vars.NOTES2HUB_GITHUB_CLIENT_ID || secrets.NOTES2HUB_GITHUB_CLIENT_ID }}
 
       # The certificate fingerprint is public. Compare it with the installed
       # app's before the first install (docs/MOBILE_RELEASE.md).

@@ -70,11 +70,7 @@ flutter pub get
 flutter run -d macos
 ```
 
-Google sign-in needs an OAuth client — see [docs/GOOGLE_DRIVE_SETUP.md](docs/GOOGLE_DRIVE_SETUP.md) (Korean). Keep the values in `dart_defines.local.json`, which is git-ignored: copy `dart_defines.local.example.json` to that name, fill it in, and run through the wrapper — it adds `--dart-define-from-file` only when the file exists. A build without them only has the earlier GitHub sync:
-
-```bash
-tool/flutter_local.sh run -d macos
-```
+Google sign-in needs an OAuth client — see [docs/GOOGLE_DRIVE_SETUP.md](docs/GOOGLE_DRIVE_SETUP.md) (Korean). Copy `dart_defines.local.example.json` to `dart_defines.local.json` (git-ignored) and fill it in; every build then picks the values up by itself. Without them, debug builds only have the earlier GitHub sync and release builds stop — set the environment variable `GOOGLE_CLIENT_OPTIONAL=1` to build a release anyway.
 
 macOS builds are Apple Silicon only (the bundled libgit2 is arm64 and needs macOS 26). On Linux the app needs OpenSSL 3 (`libssl3`) and a secret service such as gnome-keyring (`libsecret-1-0`) for the saved token. Design notes and decisions: [docs/PLAN.md](docs/PLAN.md).
 

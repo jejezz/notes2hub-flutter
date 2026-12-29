@@ -70,47 +70,27 @@ Google 페이지에 넣어 로그인한다. 폰을 쓰지 않으면 만들지 �
 
 ## 5. 값 넣기
 
-**로컬 빌드** — 저장소 폴더의 `dart_defines.local.json`(git 제외 파일)에 넣는다. 파일이 없으면
-`dart_defines.local.example.json`을 복사한다.
+**값은 비공개 저장소 `jejezz/app-build-secrets`의 `notes2hub-flutter/dart_defines.local.json` 한 곳에 보관한다**(Daylight Tube와 같은 방식).
 
-값은 비공개 저장소 `jejezz/app-build-secrets` 한 곳에 보관하고, PC마다 손으로 넣지 않고 받아 쓴다(Daylight Tube와 같은 방식).
-`gh auth login`이 되어 있어야 한다.
+**빌드할 때는 아무것도 하지 않아도 된다.** `flutter run`·`flutter build`, IDE, Xcode, Gradle, Visual Studio, Taskbench 어느 것으로
+빌드해도 에셋 변환기 `tool/google_client_asset`(`pubspec.yaml`의 `transformers`)이 값을 `assets/config/google_clients.json`에 넣고,
+앱은 켤 때 그것을 읽는다. `--dart-define`은 필요 없다. 값을 찾는 순서:
+
+1. 저장소 폴더의 `dart_defines.local.json` (git 제외 파일)
+2. 환경 변수 `DART_DEFINES_LOCAL_JSON` (파일의 내용) — GitHub Actions용
+3. 비공개 저장소 — `origin`과 같은 주소·같은 인증으로 git이 받아 1번 파일로 남긴다
+
+값을 구하지 못하면 release·profile 빌드는 멈춘다. debug 빌드와 시험은 값 없이 계속하고, 그 앱에서는 Drive가 꺼진다. 값 없이
+release를 빌드하려면 환경 변수 `GOOGLE_CLIENT_OPTIONAL=1`. 네 값이 모두 있어야 한다(`DEVICE`가 붙은 두 값은 Android·iOS가 쓴다).
+
+값을 처음 넣거나 고칠 때 (`gh auth login`이 되어 있어야 한다):
 
 ```bash
-bash tool/build_secrets.sh push   # 값을 넣거나 고친 PC에서
-bash tool/build_secrets.sh pull   # 다른 PC에서 (값이 바뀐 뒤에는 pull --force)
+cp dart_defines.local.example.json dart_defines.local.json        # 처음 한 번. 값을 채운다
+bash tool/build_secrets.sh push                                   # 고친 PC에서 비공개 저장소로
+gh secret set DART_DEFINES_LOCAL_JSON < dart_defines.local.json   # 배포(CI)용. 바꿀 때마다 다시 한다
+bash tool/build_secrets.sh pull --force                           # 이미 파일이 있는 다른 PC에서
 ```
-
-`tool/flutter_local.sh`는 파일이 없으면 스스로 받는다.
-
-```json
-{
-  "NOTES2HUB_GOOGLE_CLIENT_ID": "….apps.googleusercontent.com",
-  "NOTES2HUB_GOOGLE_CLIENT_SECRET": "…",
-  "NOTES2HUB_GOOGLE_DEVICE_CLIENT_ID": "….apps.googleusercontent.com",
-  "NOTES2HUB_GOOGLE_DEVICE_CLIENT_SECRET": "…"
-}
-```
-
-`DEVICE`가 붙은 두 값은 Android·iOS 빌드에만 쓰인다. 비어 있으면 그 빌드에서 Drive가 꺼진다.
-
-실행은 `tool/flutter_local.sh run -d windows`, 또는:
-
-```powershell
-flutter run -d windows --dart-define-from-file=dart_defines.local.json
-```
-
-**배포(CI)** — GitHub 저장소 시크릿에 같은 이름으로 넣는다. 명령이 값을 물어보므로 셸 기록에 남지 않는다.
-
-```powershell
-gh secret set NOTES2HUB_GOOGLE_CLIENT_ID
-```
-
-```powershell
-gh secret set NOTES2HUB_GOOGLE_CLIENT_SECRET
-```
-
-릴리스에 Android APK가 들어가므로 `NOTES2HUB_GOOGLE_DEVICE_CLIENT_ID`와 `NOTES2HUB_GOOGLE_DEVICE_CLIENT_SECRET`도 넣는다. 없으면 `build-android`가 멈춘다.
 
 클라이언트의 secret은 배포한 실행 파일에서 꺼낼 수 있어 진짜 비밀은 아니다(그래서 데스크톱은 PKCE를 함께 쓴다).
 그래도 공개 저장소에는 커밋하지 않는다.

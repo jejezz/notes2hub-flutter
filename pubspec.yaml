@@ -78,6 +78,8 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   integration_test:
     sdk: flutter
+  google_client_asset:
+    path: tool/google_client_asset
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -90,6 +92,11 @@ flutter:
     - assets/icon/app_icon.png
     - assets/licenses/
     - assets/certs/
+    # 저장소에는 빈 파일이고, 빌드할 때 값을 넣는다 (tool/google_client_asset).
+    - path: assets/config/google_clients.json
+      transformers:
+        - package: google_client_asset
+          args: ["--prefix=NOTES2HUB_GOOGLE_"]
   fonts:
     - family: GowunDodum
       fonts:

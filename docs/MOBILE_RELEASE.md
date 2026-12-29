@@ -30,8 +30,7 @@ keytool -genkeypair -v -keystore ~/notes2hub-upload.jks -keyalg RSA -keysize 204
 | `ANDROID_KEYSTORE_PASSWORD` | 키 저장소 비밀번호 |
 | `ANDROID_KEY_ALIAS` | `upload` |
 | `ANDROID_KEY_PASSWORD` | 키 비밀번호 |
-| `NOTES2HUB_GOOGLE_DEVICE_CLIENT_ID` | 폰용 Google 클라이언트 ID ([GOOGLE_DRIVE_SETUP.md](GOOGLE_DRIVE_SETUP.md) 4번) |
-| `NOTES2HUB_GOOGLE_DEVICE_CLIENT_SECRET` | 같은 클라이언트의 secret |
+| `DART_DEFINES_LOCAL_JSON` | Google 로그인 값 — `dart_defines.local.json`의 내용 전체 ([GOOGLE_DRIVE_SETUP.md](GOOGLE_DRIVE_SETUP.md) 5번) |
 
 `gh secret set ANDROID_KEYSTORE_BASE64 < <(base64 -i ~/notes2hub-upload.jks)`처럼 파이프로 넣으면 셸 기록에 값이 남지 않는다. **시크릿이 하나라도 없으면 `build-android`가 실패하고, 그러면 릴리스 전체가 만들어지지 않는다**(모든 플랫폼이 성공해야 게시하는 규칙). 첫 태그를 달기 전에 넣어 둘 것.
 
