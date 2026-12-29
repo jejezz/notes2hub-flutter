@@ -70,11 +70,7 @@ flutter pub get
 flutter run -d macos
 ```
 
-Google 로그인에는 OAuth 클라이언트가 필요합니다 — 만드는 방법은 [docs/GOOGLE_DRIVE_SETUP.md](docs/GOOGLE_DRIVE_SETUP.md)에 있습니다. 값은 git에 올라가지 않는 `dart_defines.local.json`에 둡니다. `dart_defines.local.example.json`을 이 이름으로 복사해 채우고 아래 래퍼로 실행하면, 파일이 있을 때만 `--dart-define-from-file`이 붙습니다. 값이 없는 빌드는 예전 GitHub 동기화만 씁니다.
-
-```bash
-tool/flutter_local.sh run -d macos
-```
+Google 로그인에는 OAuth 클라이언트가 필요합니다 — 만드는 방법은 [docs/GOOGLE_DRIVE_SETUP.md](docs/GOOGLE_DRIVE_SETUP.md)에 있습니다. `dart_defines.local.example.json`을 `dart_defines.local.json`(git에 올라가지 않음)으로 복사해 채우면 어떻게 빌드해도 값이 들어갑니다. 값이 없으면 debug 빌드는 예전 GitHub 동기화만 쓰고 release 빌드는 멈춥니다. 값 없이 release를 빌드하려면 환경 변수 `GOOGLE_CLIENT_OPTIONAL=1`을 두세요.
 
 macOS 빌드는 Apple Silicon 전용입니다(동봉된 libgit2가 arm64이고 macOS 26이 필요합니다). Linux에서는 OpenSSL 3(`libssl3`)과, 저장된 토큰을 위한 비밀 저장소(gnome-keyring 등, `libsecret-1-0`)가 있어야 합니다. 설계와 결정 기록: [docs/PLAN.md](docs/PLAN.md).
 

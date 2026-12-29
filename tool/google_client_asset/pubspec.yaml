@@ -1,0 +1,7 @@
+name: google_client_asset
+description: Asset transformer that puts the Google sign-in values into every build.
+publish_to: none
+version: 1.0.0
+
+environment:
+  sdk: ^3.6.0
